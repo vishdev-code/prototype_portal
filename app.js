@@ -216,7 +216,22 @@ const ICONS = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+  bank: '<path d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3"/>',
+  receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11"/>',
+  scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
 };
+
+// Design K — soft aurora tints for icons and covers
+const TINTS = ['peach', 'sun', 'teal', 'sky'];
+const SERVICE_ICONS = { Immigration: 'idcard', Recruitment: 'users', Mortgage: 'home', Insurance: 'shield', Banking: 'bank', 'Tax & Accounting': 'receipt', Accommodation: 'key', Qualifications: 'award', All: 'grid' };
+const COURSE_LOOK = { Healthcare: ['teal', 'heart'], Settlement: ['sky', 'key'], Careers: ['peach', 'briefcase'], Digital: ['sun', 'monitor'] };
+const tintIcon = (name, tint, size = 22) => `<span class="sx-ic t-${tint}">${icon(name, size)}</span>`;
 const icon = (name, size = 22, cls = '') =>
   `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -710,20 +725,24 @@ function toolBadge(key) {
   }
   return '';
 }
-function coursesBadge() {
-  const n = COURSES.filter(c => (state.courses[c.id] ?? 0) > 0 && state.courses[c.id] < 100).length;
-  return n ? `<span class="chip brand">${n} in progress</span>` : '';
-}
 
 function viewTools() {
   const t = TOOLS.find(x => x.key === ui.tool);
   if (!t) {
     return `
-    <div class="page-head"><div><h1>Tools</h1><p>Choose a tool to get started.</p></div></div>
-    <div class="grid g-3">
-      ${TOOLS.map(x => `<button class="card hub-tile" data-action="select-tool" data-tool="${x.key}">
-        <div class="ico" style="color:var(--brand)">${icon(TOOL_NAV.find(n => n[0] === x.key)[2], 26)}</div><b style="font-size:1.05rem">${x.title}</b>
-        <span class="small muted">${x.desc}</span>${toolBadge(x.key)}<span class="go">Open →</span></button>`).join('')}
+    <section class="sx-hero glass sx-hero--slim">
+      <div class="sx-hero-text">
+        <p class="kd-k">Your toolkit</p>
+        <h1>Tools</h1>
+        <p>Calculators, checkers and trackers for life and work in the UK.</p>
+      </div>
+      <div class="sx-stats"><span><b>${TOOLS.length}</b> free tools</span><span><b>${calItems().filter(i => daysUntil(i.date) >= 0 && daysUntil(i.date) <= 30 && !(i.kind === 'task' && i.done)).length}</b> dates in 30 days</span></div>
+    </section>
+    <div class="sx-grid sx-grid--3">
+      ${TOOLS.map((x, i) => `<button class="sx-tile" data-action="select-tool" data-tool="${x.key}">
+        ${tintIcon(TOOL_NAV.find(n => n[0] === x.key)[2], TINTS[i % TINTS.length], 24)}
+        <b>${x.title}</b><small>${x.desc}</small>
+        <span class="sx-foot">${toolBadge(x.key) || '<span></span>'}<span class="sx-go">${icon('arrowRight', 16)}</span></span></button>`).join('')}
     </div>`;
   }
   const head = `
@@ -740,21 +759,48 @@ function viewTools() {
   return head + `<div class="card" id="tool-panel">${toolPanel()}</div>`;
 }
 
+function courseStats() {
+  const pr = c => state.courses[c.id] ?? 0;
+  return {
+    done: COURSES.filter(c => pr(c) === 100).length,
+    active: COURSES.filter(c => pr(c) > 0 && pr(c) < 100),
+    fresh: COURSES.filter(c => pr(c) === 0).length,
+    hours: COURSES.reduce((h, c) => h + c.hours, 0),
+  };
+}
+
+function courseCard(c) {
+  const pr = state.courses[c.id] ?? 0;
+  const [tint, ico] = COURSE_LOOK[c.tag] || ['teal', 'cap'];
+  return `<article class="sx-cc">
+    <div class="sx-cover t-${tint}">
+      <span class="sx-cover-art">${icon(ico, 92)}</span>
+      <span class="sx-cover-ic">${icon(ico, 22)}</span>
+      <span class="sx-pill">${esc(c.tag)}</span>
+      ${pr === 100 ? `<span class="sx-done">${icon('check', 14)} Completed</span>` : ''}
+    </div>
+    <div class="sx-cc-body">
+      <b>${esc(c.title)}</b>
+      <small>${esc(c.provider)}</small>
+      <div class="sx-meta"><span>${esc(c.level)}</span><span>${icon('clock', 14)} ${c.hours}h</span></div>
+      <div class="kd-pb"><div class="progress"><div style="width:${pr}%"></div></div><b>${pr}%</b></div>
+      <div class="sx-cc-foot">
+        <span class="small muted">${pr === 100 ? 'Certificate earned' : pr ? 'In progress' : 'Not started'}</span>
+        ${pr === 100 ? '<span class="chip ok">Certificate</span>' : `<button class="btn sm ${pr ? '' : 'ghost'}" data-action="course" data-id="${c.id}">${pr ? 'Continue' : `${icon('play', 12)} Start`}</button>`}
+      </div>
+    </div>
+  </article>`;
+}
+
 function coursesHTML() {
+  const tags = ['All', ...new Set(COURSES.map(c => c.tag))];
+  const tag = tags.includes(ui.courseTag) ? ui.courseTag : 'All';
+  const list = COURSES.filter(c => tag === 'All' || c.tag === tag);
   return `
-  <div class="grid g-3">
-    ${COURSES.map(c => {
-      const pr = state.courses[c.id] ?? 0;
-      return `<div class="card">
-        <div class="chips" style="margin-bottom:8px"><span class="chip brand">${c.tag}</span><span class="chip">${c.level}</span><span class="chip">${c.hours}h</span></div>
-        <b>${esc(c.title)}</b><div class="small muted" style="margin-bottom:10px">${esc(c.provider)}</div>
-        <div class="progress brand"><div style="width:${pr}%"></div></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-          <span class="small muted">${pr === 100 ? '✓ Completed' : pr ? `${pr}% complete` : 'Not started'}</span>
-          ${pr === 100 ? '<span class="chip ok">Certificate</span>' : `<button class="btn sm ${pr ? '' : 'subtle'}" data-action="course" data-id="${c.id}">${pr ? 'Continue' : 'Start'}</button>`}
-        </div></div>`;
-    }).join('')}
-  </div>`;
+  <div class="sx-filters" role="group" aria-label="Filter courses by topic">
+    ${tags.map(t => `<button class="sx-chip ${t === tag ? 'on' : ''}" data-action="course-tag" data-tag="${t}" aria-pressed="${t === tag}">${t}${t === 'All' ? '' : ` <i>${COURSES.filter(c => c.tag === t).length}</i>`}</button>`).join('')}
+  </div>
+  <div class="sx-courses">${list.map(courseCard).join('')}</div>`;
 }
 
 function calendarHTML() {
@@ -1061,34 +1107,77 @@ function viewServices() {
   const cat = ui.serviceCat;
   if (!cat) {
     const count = k => PROVIDERS.filter(p => p.cat === k).length;
+    const cs = courseStats();
+    const first = state.profile.name.split(' ')[0];
     return `
-    <div class="page-head"><div><h1>Services &amp; Skills</h1><p>Trusted, regulated providers and courses to grow your career in the UK.</p></div></div>
-    <div class="neutral-banner">
-      <div class="ico">⚖️</div>
-      <div class="small"><b>Denizns is a neutral marketplace.</b> We don't sell these services ourselves and we never rank providers by who pays us. Every provider is checked for the relevant regulation, and your details are only shared when you ask a provider to contact you.</div>
+    <section class="sx-hero glass">
+      <div class="sx-hero-text">
+        <p class="kd-k">Marketplace</p>
+        <h1>Services &amp; Skills</h1>
+        <p>Trusted, regulated providers and courses to grow your career in the UK.</p>
+        <div class="sx-stats"><span><b>${PROVIDERS.length}</b> verified providers</span><span><b>${SERVICE_CATEGORIES.length}</b> service areas</span><span><b>${COURSES.length}</b> skills courses</span></div>
+      </div>
+      <div class="sx-trust">
+        ${tintIcon('scale', 'teal', 22)}
+        <div><b>A neutral marketplace</b><p>We don't sell these services ourselves and we never rank providers by who pays us. Every provider is checked for the relevant regulation, and your details are only shared when you ask a provider to contact you.</p></div>
+      </div>
+    </section>
+
+    <div class="sx-sec">
+      <div><h2>Services</h2><p>Choose a service to see trusted, regulated providers.</p></div>
+      <button class="btn ghost sm" data-action="service-cat" data-cat="All">Browse all ${PROVIDERS.length} providers ${icon('arrowRight', 14)}</button>
     </div>
-    <h2>Services</h2>
-    <div class="grid g-4">
-      ${SERVICE_CATEGORIES.map(c => `<button class="card hub-tile" data-action="service-cat" data-cat="${c.key}">
-        <div class="ico">${c.icon}</div><b style="font-size:1.05rem">${c.key}</b>
-        <span class="small muted">${c.blurb}</span>
-        <span class="go">${count(c.key)} provider${count(c.key) === 1 ? '' : 's'} →</span></button>`).join('')}
+    <div class="sx-grid">
+      ${SERVICE_CATEGORIES.map((c, i) => `<button class="sx-tile" data-action="service-cat" data-cat="${c.key}">
+        ${tintIcon(SERVICE_ICONS[c.key] || 'box', TINTS[i % TINTS.length])}
+        <b>${c.key}</b><small>${c.blurb}</small>
+        <span class="sx-foot"><span class="sx-count">${count(c.key)} provider${count(c.key) === 1 ? '' : 's'}</span><span class="sx-go">${icon('arrowRight', 16)}</span></span></button>`).join('')}
     </div>
-    <p style="margin:14px 0 24px"><button class="btn link" data-action="service-cat" data-cat="All">Browse all ${PROVIDERS.length} providers →</button></p>
-    <h2>Skills</h2>
-    <div class="grid g-4" style="margin-bottom:24px">
-      <button class="card hub-tile" data-action="service-cat" data-cat="Skills">
-        <div class="ico" style="color:var(--brand)">${icon('cap', 26)}</div><b style="font-size:1.05rem">Skills courses</b>
-        <span class="small muted">Courses to grow your career in the UK</span>${coursesBadge()}
-        <span class="go">${COURSES.length} courses →</span></button>
+
+    <div class="sx-sec">
+      <div><h2>Skills</h2><p>Short courses from trusted UK providers.</p></div>
+      <button class="btn ghost sm" data-action="service-cat" data-cat="Skills">See all ${COURSES.length} courses ${icon('arrowRight', 14)}</button>
     </div>
-    <div class="grid g-2">${enquiriesCard()}${concernCard}</div>`;
+    <section class="sx-skills glass">
+      <div class="sx-skills-lead">
+        <div class="sx-ring">${homeRing(150, COURSES.length, cs.done, `${cs.done} of ${COURSES.length} courses completed`)}
+          <div class="kd-rc"><b>${cs.done}/${COURSES.length}</b><small>completed</small></div></div>
+        <div>
+          <p class="kd-k">Skills courses</p>
+          <h3>Keep learning, ${esc(first)}</h3>
+          <p>${cs.active.length} in progress · ${cs.done} completed · ${cs.hours} hours of learning available</p>
+          <button class="btn" data-action="service-cat" data-cat="Skills">${icon('cap', 16)} Open skills courses</button>
+        </div>
+      </div>
+      <div class="sx-skills-list">
+        ${(cs.active.length ? cs.active : COURSES.filter(c => (state.courses[c.id] ?? 0) < 100)).slice(0, 3).map(c => {
+          const pr = state.courses[c.id] ?? 0;
+          const [tint, ico] = COURSE_LOOK[c.tag] || ['teal', 'cap'];
+          return `<div class="sx-mini">
+            ${tintIcon(ico, tint, 18)}
+            <div><b>${esc(c.title)}</b><small>${esc(c.provider)} · ${c.hours}h</small>
+              <div class="kd-pb"><div class="progress"><div style="width:${pr}%"></div></div><b>${pr}%</b></div></div>
+            <button class="btn sm ${pr ? '' : 'ghost'}" data-action="course" data-id="${c.id}">${pr ? 'Continue' : 'Start'}</button>
+          </div>`;
+        }).join('') || '<p class="muted small">You have completed every course. 🎉</p>'}
+      </div>
+    </section>
+
+    <div class="grid g-2 sx-bottom">${enquiriesCard()}${concernCard}</div>`;
   }
 
   if (cat === 'Skills') {
+    const cs = courseStats();
     return `
     <button class="back" data-action="services-home">← All services &amp; skills</button>
-    <div class="page-head"><div><h1>Skills courses</h1><p>Courses to grow your career in the UK</p></div></div>
+    <section class="sx-hero glass sx-hero--slim">
+      <div class="sx-hero-text">
+        <p class="kd-k">Services &amp; Skills</p>
+        <h1>Skills courses</h1>
+        <p>Courses to grow your career in the UK.</p>
+      </div>
+      <div class="sx-stats"><span><b>${cs.done}</b> completed</span><span><b>${cs.active.length}</b> in progress</span><span><b>${cs.fresh}</b> not started</span></div>
+    </section>
     ${coursesHTML()}`;
   }
   const info = SERVICE_CATEGORIES.find(c => c.key === cat) || { key: 'All services', icon: '✨', blurb: 'Every verified provider on Denizns' };
@@ -1097,7 +1186,7 @@ function viewServices() {
     (!q || [p.name, p.cat, p.desc].join(' ').toLowerCase().includes(q)));
   return `
   <button class="back" data-action="services-home">← All services &amp; skills</button>
-  <div class="page-head"><div><h1>${info.icon} ${info.key}</h1><p>${info.blurb}</p></div>
+  <div class="page-head"><div class="sx-head">${tintIcon(SERVICE_ICONS[cat] || 'box', TINTS[Math.max(0, SERVICE_CATEGORIES.findIndex(c => c.key === cat)) % TINTS.length])}<div><h1>${esc(info.key)}</h1><p>${info.blurb}</p></div></div>
     <input type="search" placeholder="Search providers" value="${esc(ui.serviceQ)}" data-sfilter style="max-width:260px"></div>
   <div class="grid g-main-side">
     <div class="grid g-2" style="align-content:start">
@@ -1391,6 +1480,7 @@ const actions = {
   },
   'toggle-task'({ id }) { const t = state.cal.find(x => x.id === id); t.done = !t.done; save(); render(); },
   'del-task'({ id }) { state.cal = state.cal.filter(x => x.id !== id); save(); render(); toast('Removed'); },
+  'course-tag'({ tag }) { ui.courseTag = tag; render(); },
   course({ id }) {
     const c = COURSES.find(x => x.id === id);
     state.courses[id] = Math.min(100, (state.courses[id] || 0) + 20);
