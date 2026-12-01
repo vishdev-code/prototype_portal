@@ -1,0 +1,1564 @@
+/* Denizns migrant portal — clickable prototype.
+   Vanilla JS, hash routing, state persisted to localStorage. */
+
+// ---------------------------------------------------------------- state
+
+const STORE_KEY = 'denizns-portal-v1';
+
+function seedState() {
+  return {
+    profile: structuredClone(SEED_PROFILE),
+    openToWork: true,
+    saved: [...SEED_SAVED],
+    applied: structuredClone(SEED_APPLIED),
+    cal: structuredClone(SEED_CAL),
+    registered: ['v1', 'v2'],
+    enquiries: [
+      { id: 'q1', providerId: 'p5', service: 'Mortgage in principle', date: '2026-10-01', status: 'Provider contacted' },
+    ],
+    tickets: structuredClone(SEED_TICKETS),
+    courses: Object.fromEntries(COURSES.map(c => [c.id, c.progress])),
+    credits: 0,
+    freeChecksUsed: 0,
+    sponsorChecks: [],
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) return { ...seedState(), ...JSON.parse(raw) };
+  } catch (e) { /* storage unavailable — fall back to seed */ }
+  return seedState();
+}
+
+let state = loadState();
+function save() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+}
+
+// Transient UI state (not persisted)
+const ui = {
+  jobsTab: 'all',
+  jobFilters: { q: '', location: '', sector: '', type: '' },
+  selectedJob: 'j1',
+  calMonth: new Date(TODAY.getFullYear(), TODAY.getMonth(), 1),
+  selDay: null,
+  tool: null,
+  tax: { amount: 27500, period: 'year', hours: 37.5, pension: 5, code: '1257L' },
+  visa: { where: 'in', current: 'hcw', offer: 'yes', salary: 42000, health: 'yes', years: 2.5, talent: 'no' },
+  quiz: {},
+  quizChecked: false,
+  eventsTab: 'all',
+  eventFilters: { q: '', city: '', type: '', format: '' },
+  serviceCat: null,
+  serviceQ: '',
+  ticket: null,
+};
+
+// ---------------------------------------------------------------- helpers
+
+const $ = sel => document.querySelector(sel);
+const pad = n => String(n).padStart(2, '0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const parseD = s => new Date(s + 'T00:00:00');
+const todayISO = iso(TODAY);
+const daysUntil = s => Math.round((parseD(s) - parseD(todayISO)) / 86400000);
+const fmt = (s, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => s ? parseD(s).toLocaleDateString('en-GB', opts) : '';
+const fmtMonth = s => s ? new Date(s + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : 'Present';
+const money = n => '£' + Math.round(n).toLocaleString('en-GB');
+const uid = p => p + Math.random().toString(36).slice(2, 8);
+const initials = name => name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const jobById = id => JOBS.find(j => j.id === id);
+const provById = id => PROVIDERS.find(p => p.id === id);
+const eventById = id => EVENTS.find(e => e.id === id);
+
+function relDays(n) {
+  if (n === 0) return 'Today';
+  if (n === 1) return 'Tomorrow';
+  if (n < 0) return `${-n} days ago`;
+  return `in ${n} days`;
+}
+
+function expiryChip(dateStr) {
+  if (!dateStr) return '<span class="chip">No expiry</span>';
+  const n = daysUntil(dateStr);
+  if (n < 0) return `<span class="chip bad">Expired ${fmt(dateStr)}</span>`;
+  if (n <= 60) return `<span class="chip warn">Expires ${relDays(n)}</span>`;
+  return `<span class="chip ok">Valid to ${fmt(dateStr)}</span>`;
+}
+
+let toastTimer;
+function toast(msg) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 2600);
+}
+
+// ---------------------------------------------------------------- modal
+
+let modalSubmit = null;
+function openModal({ title, body, submitLabel = 'Save', onSubmit, hideCancel = false }) {
+  modalSubmit = onSubmit;
+  $('#modal-root').innerHTML = `
+    <div class="modal-backdrop" data-action="modal-backdrop">
+      <form class="modal" id="modal-form" novalidate>
+        <header><h2>${title}</h2><button type="button" class="icon-sm" data-action="close-modal" aria-label="Close">✕</button></header>
+        <div class="body">${body}</div>
+        <footer>
+          ${hideCancel ? '' : '<button type="button" class="btn ghost" data-action="close-modal">Cancel</button>'}
+          ${onSubmit ? `<button type="submit" class="btn">${submitLabel}</button>` : ''}
+        </footer>
+      </form>
+    </div>`;
+  $('#modal-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target;
+    const missing = [...form.querySelectorAll('[required]')].find(el => el.type === 'checkbox' ? !el.checked : !el.value.trim());
+    if (missing) { missing.focus(); toast('Please complete the required fields'); return; }
+    const data = Object.fromEntries(new FormData(form));
+    if (modalSubmit && modalSubmit(data, form) !== false) closeModal();
+  });
+  setTimeout(() => $('#modal-form input, #modal-form textarea, #modal-form select')?.focus(), 30);
+}
+// In-page confirmation (browser confirm() dialogs are blocked in some viewers)
+function askConfirm(title, text, label, onYes) {
+  openModal({ title, body: `<p style="margin:0">${text}</p>`, submitLabel: label, onSubmit: () => { onYes(); } });
+}
+function closeModal() { $('#modal-root').innerHTML = ''; modalSubmit = null; }
+
+const field = (name, label, value = '', { type = 'text', full = false, required = false, placeholder = '' } = {}) => `
+  <label class="field ${full ? 'full' : ''}"><span>${label}${required ? ' *' : ''}</span>
+    ${type === 'textarea'
+      ? `<textarea name="${name}" placeholder="${esc(placeholder)}" ${required ? 'required' : ''}>${esc(value)}</textarea>`
+      : `<input type="${type}" name="${name}" value="${esc(value)}" placeholder="${esc(placeholder)}" ${required ? 'required' : ''}>`}
+  </label>`;
+const selectField = (name, label, options, value = '', { full = false } = {}) => `
+  <label class="field ${full ? 'full' : ''}"><span>${label}</span>
+    <select name="${name}">${options.map(o => `<option ${o === value ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+  </label>`;
+
+// ---------------------------------------------------------------- derived data
+
+function calItems() {
+  const p = state.profile;
+  const items = [...state.cal];
+  p.certifications.filter(c => c.expiry).forEach(c =>
+    items.push({ id: 'cert-' + c.id, date: c.expiry, title: `${c.name} expires`, kind: 'expiry', derived: true }));
+  if (p.visa.expiry) items.push({ id: 'visa', date: p.visa.expiry, title: `${p.visa.type} expires`, kind: 'expiry', derived: true });
+  state.registered.forEach(id => {
+    const e = eventById(id);
+    if (e) items.push({ id: 'ev-' + id, date: e.date, title: e.title, kind: 'event', derived: true });
+  });
+  return items.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function profileStrength() {
+  const p = state.profile;
+  const checks = [
+    ['Add a headline', !!p.headline],
+    ['Write an About summary', p.about.length > 40],
+    ['Add work experience', p.experience.length > 0],
+    ['Add education', p.education.length > 0],
+    ['Add a certification', p.certifications.length > 0],
+    ['List at least 5 skills', p.skills.length >= 5],
+    ['Add languages', p.languages.length > 0],
+    ['Add visa details', !!p.visa.type && !!p.visa.expiry],
+    ['Upload your CV', !!p.cvUploaded],
+    ['Add a profile photo', !!p.photo],
+  ];
+  const done = checks.filter(c => c[1]).length;
+  return { pct: Math.round(done / checks.length * 100), missing: checks.filter(c => !c[1]).map(c => c[0]) };
+}
+
+function notifications() {
+  const out = [];
+  state.applied.filter(a => a.status === 'Interview').forEach(a =>
+    out.push({ icon: '🗓️', text: `Interview stage: ${jobById(a.jobId).title} at ${jobById(a.jobId).company}`, go: 'jobs' }));
+  calItems().filter(i => i.kind === 'expiry' && daysUntil(i.date) >= 0 && daysUntil(i.date) <= 60).forEach(i =>
+    out.push({ icon: '⏰', text: `${i.title} — ${relDays(daysUntil(i.date))}`, go: 'tools/calendar' }));
+  state.tickets.filter(t => t.status === 'Awaiting you').forEach(t =>
+    out.push({ icon: '💬', text: `Support replied on ${t.id}: “${t.subject}”`, go: 'support' }));
+  return out;
+}
+
+// ---------------------------------------------------------------- nav
+
+// Outline icons (Lucide-style, 24px grid)
+const ICONS = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  briefcase: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  ticket: '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2M13 17v2M13 11v2"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12M7.5 4.27l9 5.15"/>',
+  lifebuoy: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="m4.93 4.93 4.24 4.24M14.83 9.17l4.24-4.24M14.83 14.83l4.24 4.24M9.17 14.83l-4.24 4.24"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  calculator: '<rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
+  idcard: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2M15 12h2M7 16h10"/>',
+  key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  cap: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  chevronLeft: '<path d="m15 18-6-6 6-6"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  fileSearch: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><circle cx="11.5" cy="14.5" r="2.5"/><path d="M13.3 16.3 15 18"/>',
+  award: '<circle cx="12" cy="8" r="6"/><path d="M15.48 12.89 17 22l-5-3-5 3 1.52-9.11"/>',
+  xCircle: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  send: '<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>',
+  star: '<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+};
+const icon = (name, size = 22, cls = '') =>
+  `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
+
+const NAV = [
+  ['home', 'Home', 'home'],
+  ['jobs', 'Jobs', 'briefcase'],
+  ['tools', 'Tools', 'wrench'],
+  ['events', 'Events', 'ticket'],
+  ['services', 'Services & Skills', 'box'],
+  ['support', 'Support', 'lifebuoy'],
+];
+const TOOL_NAV = [
+  ['calendar', 'Calendar', 'calendar'],
+  ['taxman', 'Listen to Taxman', 'calculator'],
+  ['visa', 'Visa Checker', 'idcard'],
+  ['ilr', 'Settlement', 'key'],
+  ['quiz', 'Life in the UK', 'book'],
+];
+
+let sidebarCollapsed = false;
+try { sidebarCollapsed = localStorage.getItem('denizns-sidebar') === 'collapsed'; } catch (e) { /* ignore */ }
+
+function renderNav(route) {
+  const p = state.profile;
+  const item = (href, label, ico, active) =>
+    `<a class="nav-item ${active ? 'active' : ''}" href="#/${href}" title="${label}">${icon(ico)}<span>${label}</span></a>`;
+  $('#nav').innerHTML = `
+    <div class="nav-group"><div class="nav-label">Main</div>
+      ${NAV.map(([k, label, ico]) => item(k, label, ico, k === route)).join('')}</div>`;
+  $('#bottom-nav').innerHTML = NAV.map(([k, label, ico]) => `<a href="#/${k}" class="${k === route ? 'active' : ''}">${icon(ico, 20)}${label.split(' ')[0]}</a>`).join('');
+  $('#visit-link').innerHTML = `${icon('globe', 20)}<span>Visit website</span>`;
+  const n = notifications().length;
+  $('#bell').innerHTML = icon('bell', 24) + (n ? `<span class="badge">${n}</span>` : '');
+  $('#user-chip').innerHTML = `<div><b>${esc(p.name)}</b><small>Free Member</small></div><span class="avatar">${initials(p.name)}</span>`;
+  $('#collapse-btn').innerHTML = icon('chevronLeft', 16);
+  $('#support-fab').innerHTML = `${icon('lifebuoy', 22)} Support`;
+  $('#support-fab').classList.toggle('hidden', route === 'support');
+  document.body.classList.toggle('collapsed', sidebarCollapsed);
+}
+
+// ================================================================ HOME
+
+// Design K — segmented progress ring (done = teal, current = coral, to-do = faint)
+function homeRing(size, n, cur, label) {
+  const r = size / 2 - 14, C = 2 * Math.PI * r, gap = n > 6 ? 5 : 8, seg = C / n - gap;
+  return `<svg viewBox="0 0 ${size} ${size}" role="img" aria-label="${esc(label)}">${Array.from({ length: n }, (_, i) =>
+    `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="12" stroke-linecap="round" class="${i < cur ? 'kr-d' : i === cur ? 'kr-n' : 'kr-t'}" stroke-dasharray="${seg.toFixed(1)} ${(C - seg).toFixed(1)}" stroke-dashoffset="${(-(i * (seg + gap)) + C / 4).toFixed(1)}"/>`).join('')}</svg>`;
+}
+
+function viewHome() {
+  const p = state.profile;
+  const first = p.name.split(' ')[0];
+  const hr = new Date().getHours();
+  const greet = ['morning', 'afternoon', 'evening'][hr < 12 ? 0 : hr < 18 ? 1 : 2];
+  const strength = profileStrength();
+  const upcoming = calItems().filter(i => daysUntil(i.date) >= 0 && !(i.kind === 'task' && i.done)).slice(0, 5);
+  const soon = calItems().filter(i => daysUntil(i.date) >= 0 && daysUntil(i.date) <= 30).length;
+  const recJobs = JOBS.filter(j => j.sector === 'Healthcare' && !state.applied.some(a => a.jobId === j.id)).slice(0, 3);
+  const nextEvents = EVENTS.filter(e => daysUntil(e.date) >= 0).slice(0, 4);
+  const visaDays = daysUntil(p.visa.expiry);
+  const openTickets = state.tickets.filter(t => t.status !== 'Resolved').length;
+
+  // Ring: furthest-along application in the pipeline, or profile strength if none
+  const lead = state.applied
+    .map(a => ({ a, i: PIPE.indexOf(a.status), j: jobById(a.jobId) }))
+    .filter(x => x.i >= 0 && x.j).sort((x, y) => y.i - x.i)[0];
+  const ring = lead
+    ? { n: PIPE.length, cur: lead.i, small: `Stage ${lead.i + 1} of ${PIPE.length}`, big: PIPE[lead.i], next: `Next: ${PIPE[lead.i + 1] || 'Start work'}`, label: `${lead.j.title} at ${lead.j.company}: stage ${lead.i + 1} of ${PIPE.length}, ${PIPE[lead.i]}` }
+    : { n: 10, cur: Math.round(strength.pct / 10), small: 'Profile strength', big: `${strength.pct}%`, next: strength.missing[0] ? `Next: ${strength.missing[0]}` : 'All-star profile', label: `Profile strength ${strength.pct}%` };
+
+  // Next step: an interview in progress, otherwise the next calendar date
+  const interview = lead && lead.a.status === 'Interview' ? lead : null;
+  const nxt = upcoming[0];
+  const nextStep = interview
+    ? `<b>Interview with ${esc(interview.j.company)}</b><span>${esc(interview.a.note || interview.j.title)}</span><a class="btn" href="#/jobs" data-action="jobs-tab" data-tab="applied">View application</a>`
+    : nxt
+      ? `<b>${esc(nxt.title)}</b><span>${fmt(nxt.date, { weekday: 'long', day: 'numeric', month: 'short' })} · ${relDays(daysUntil(nxt.date))}</span><a class="btn" href="#/tools/calendar">Open calendar</a>`
+      : `<b>Apply for your best matches</b><span>New roles are added every day.</span><a class="btn" href="#/jobs">See jobs</a>`;
+
+  return `
+  <div class="kd">
+    <section class="kd-hero">
+      <div class="kd-hi">
+        <p class="kd-date">${fmt(todayISO, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <h1>Good ${greet},<br>${esc(first)}</h1>
+        <p>Here’s what’s happening in your UK journey.</p>
+      </div>
+      <div class="kd-ring">${homeRing(240, ring.n, ring.cur, ring.label)}
+        <div class="kd-rc"><small>${ring.small}</small><b>${esc(ring.big)}</b><span>${esc(ring.next)}</span></div>
+      </div>
+      <div class="kd-next glass"><p class="kd-k">Your next step</p>${nextStep}</div>
+    </section>
+
+    <section class="kd-strip">
+      <div class="kd-visa">
+        <div><small>Visa status</small><b>${esc(p.visa.type)}</b></div>${expiryChip(p.visa.expiry)}
+        <p>${visaDays >= 0 ? `${visaDays} days remaining · expires ${fmt(p.visa.expiry)}` : 'Expired'} · <button class="btn link small" data-action="go-service" data-cat="Immigration">Talk to an adviser</button></p>
+      </div>
+      <div class="kd-prof glass">
+        <div class="t"><b>Complete your profile</b><small>${strength.missing.length ? `Next: ${strength.missing.slice(0, 2).join(' · ')}` : 'All-star profile! 🎉'}</small></div>
+        <div class="kd-pb"><div class="progress"><div style="width:${strength.pct}%"></div></div><b>${strength.pct}%</b></div>
+        <a href="#/profile" class="btn sm">Complete profile</a>
+      </div>
+    </section>
+
+    <div class="kd-stats">
+      <a class="stat-card" href="#/jobs" data-action="jobs-tab" data-tab="saved"><div class="num c-ink">${state.saved.length}</div><div class="lbl">Saved jobs</div></a>
+      <a class="stat-card" href="#/jobs" data-action="jobs-tab" data-tab="applied"><div class="num c-blue">${state.applied.length}</div><div class="lbl">Applications in progress</div></a>
+      <a class="stat-card" href="#/tools/calendar"><div class="num c-amber">${soon}</div><div class="lbl">Dates in the next 30 days</div></a>
+      <a class="stat-card" href="#/support"><div class="num c-green">${openTickets}</div><div class="lbl">Open support tickets</div></a>
+    </div>
+
+    <div class="kd-grid">
+      <section class="glass kd-card">
+        <div class="kd-ch"><h2>Upcoming events</h2><a href="#/events">View all ${icon('arrowRight', 14)}</a></div>
+        ${nextEvents.map(e => `
+          <div class="kd-ev">
+            <div class="date-badge"><small>${fmt(e.date, { month: 'short' })}</small><b>${parseD(e.date).getDate()}</b></div>
+            <span><b>${esc(e.title)}</b><small>${fmt(e.date, { weekday: 'short' })}, ${esc(e.time)} · ${esc(e.city)}</small></span>
+            ${state.registered.includes(e.id) ? '<em>Registered</em>' : `<button class="btn sm subtle" data-action="register-event" data-id="${e.id}">Register</button>`}
+          </div>`).join('') || '<p class="muted small">No upcoming events.</p>'}
+      </section>
+
+      <section class="glass kd-card">
+        <div class="kd-ch"><h2>Jobs for you</h2><a href="#/jobs">See all ${icon('arrowRight', 14)}</a></div>
+        ${recJobs.map(j => `
+          <div class="kd-job">
+            <a href="#/jobs" data-action="open-job" data-id="${j.id}"><b>${esc(j.title)}</b><small>${esc(j.company)} · ${esc(j.location)}</small></a>
+            ${j.sponsor ? '<span class="kd-vs">Visa sponsor</span>' : '<span></span>'}
+            <button class="btn sm" data-action="open-job" data-id="${j.id}">View</button>
+          </div>`).join('') || '<p class="muted small">You have applied to every match.</p>'}
+      </section>
+
+      <section class="glass kd-card kd-help">
+        <div class="kd-ch"><h2>${icon('mail', 18)} Need help?</h2></div>
+        <p>Contact our support team about your account, applications, events or a service provider.</p>
+        <button class="btn" data-action="new-ticket">${icon('ticket', 16)} Create support ticket</button>
+        <a class="btn ghost" href="#/support">${icon('lifebuoy', 16)} Help &amp; FAQs</a>
+      </section>
+
+      <section class="glass kd-card">
+        <div class="kd-ch"><h2>Coming up</h2><a href="#/tools/calendar">Calendar ${icon('arrowRight', 14)}</a></div>
+        ${upcoming.map(i => `
+          <div class="kd-ev">
+            <div class="date-badge ${i.kind}"><small>${fmt(i.date, { month: 'short' })}</small><b>${parseD(i.date).getDate()}</b></div>
+            <span><b>${esc(i.title)}</b><small>${relDays(daysUntil(i.date))}</small></span><span></span>
+          </div>`).join('') || '<p class="muted small">Nothing coming up.</p>'}
+      </section>
+
+      <section class="glass kd-card kd-wide">
+        <div class="kd-ch"><h2>Quick access</h2><a href="#/tools">All tools ${icon('arrowRight', 14)}</a></div>
+        <div class="kd-quick">
+          <button data-action="go-tool" data-tool="taxman">${icon('calculator', 20)}<b>Listen to Taxman</b><small>Take-home pay calculator</small></button>
+          <button data-action="go-tool" data-tool="visa">${icon('idcard', 20)}<b>UK Visa Checker</b><small>See routes you may qualify for</small></button>
+          <button data-action="go-service" data-cat="Mortgage">${icon('home', 20)}<b>Mortgages</b><small>Brokers for visa holders</small></button>
+          <button data-action="go-tool" data-tool="ilr">${icon('key', 20)}<b>Settlement</b><small>Track your ILR timeline</small></button>
+        </div>
+      </section>
+    </div>
+
+    <p class="small muted kd-foot">Prototype with sample data · <button class="btn link small" data-action="reset">Reset demo data</button></p>
+  </div>`;
+}
+
+// ================================================================ PROFILE
+
+function viewProfile() {
+  const p = state.profile;
+  const strength = profileStrength();
+  return `
+  <div class="grid g-main-side">
+    <div class="stack">
+      <div class="card flush">
+        <div class="cover"></div>
+        <div class="profile-top">
+          <button class="btn sm subtle edit-cover" data-action="edit-intro">✎ Edit intro</button>
+          <div class="avatar lg">${initials(p.name)}</div>
+          <h1 style="margin-top:12px;margin-bottom:2px">${esc(p.name)}</h1>
+          <p style="font-size:1.02rem;margin-bottom:4px">${esc(p.headline)}</p>
+          <p class="muted small">📍 ${esc(p.location)} · 🌍 ${esc(p.nationality)} · ✉️ ${esc(p.email)} · 📞 ${esc(p.phone)}</p>
+          <div class="chips" style="margin:10px 0 14px">
+            <span class="chip brand">🛂 ${esc(p.visa.type)}</span>
+            ${expiryChip(p.visa.expiry)}
+          </div>
+          ${state.openToWork ? `
+          <div style="background:var(--ok-50);border-radius:10px;padding:12px 14px;margin-bottom:14px">
+            <b style="color:var(--ok)">Open to opportunities</b>
+            <div class="small">${p.openTo.map(esc).join(' · ')}</div>
+          </div>` : ''}
+          <div class="chips" style="gap:8px">
+            <button class="btn" data-action="toggle-open">${state.openToWork ? 'Pause job alerts' : 'Open to opportunities'}</button>
+            <button class="btn ghost" data-action="add-section">+ Add section</button>
+            <button class="btn ghost" data-action="upload-cv">${p.cvUploaded ? '✓ CV uploaded' : 'Upload CV'}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>About</h2><button class="icon-sm" data-action="edit-about" title="Edit">✎</button></div>
+        <p style="white-space:pre-line;margin:0">${esc(p.about) || '<span class="muted">Tell employers about yourself.</span>'}</p>
+      </div>
+
+      ${sectionCard('experience', 'Experience', p.experience, x => `
+        <div class="org-logo">${initials(x.org)}</div>
+        <div><b>${esc(x.title)}</b><div>${esc(x.org)}</div>
+          <div class="small muted">${fmtMonth(x.from)} – ${fmtMonth(x.to)} · ${esc(x.place)}</div>
+          ${x.desc ? `<p class="small" style="margin-top:6px">${esc(x.desc)}</p>` : ''}</div>`)}
+
+      ${sectionCard('education', 'Education', p.education, x => `
+        <div class="org-logo">🎓</div>
+        <div><b>${esc(x.school)}</b><div>${esc(x.degree)}</div><div class="small muted">${esc(x.from)} – ${esc(x.to)}</div></div>`)}
+
+      ${sectionCard('certifications', 'Licences & certifications', p.certifications, x => `
+        <div class="org-logo">📜</div>
+        <div><b>${esc(x.name)}</b><div class="small">${esc(x.issuer)}</div>
+          <div class="small muted" style="margin-bottom:4px">Issued ${fmtMonth(x.issued)}</div>${expiryChip(x.expiry)}</div>`)}
+
+      <div class="card">
+        <div class="card-head"><h2>Skills</h2><button class="icon-sm" data-action="edit-list" data-key="skills" title="Edit">✎</button></div>
+        <div class="chips">${p.skills.map(s => `<span class="chip brand">${esc(s)}</span>`).join('')}</div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Languages</h2><button class="icon-sm" data-action="edit-list" data-key="languages" title="Edit">✎</button></div>
+        <div class="chips">${p.languages.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>
+      </div>
+    </div>
+
+    <aside class="stack">
+      <div class="card">
+        <div class="card-head"><h3>Profile strength</h3><b style="color:var(--accent)">${strength.pct}%</b></div>
+        <div class="progress"><div style="width:${strength.pct}%"></div></div>
+        <ul class="small" style="margin:10px 0 0;padding-left:18px">${strength.missing.map(m => `<li>${m}</li>`).join('') || '<li>Complete!</li>'}</ul>
+      </div>
+      <div class="card">
+        <h3>Right-to-work documents</h3>
+        <p class="small muted">Stored securely. Only shared when you choose.</p>
+        ${[
+          ['Passport', 'Verified', 'ok'],
+          ['eVisa (UKVI account)', 'Linked', 'ok'],
+          ['Right to Work share code', daysUntil('2026-10-21') <= 30 ? 'Expiring soon' : 'Valid', daysUntil('2026-10-21') <= 30 ? 'warn' : 'ok'],
+          ['Enhanced DBS', 'On Update Service', 'ok'],
+          ['CV', p.cvUploaded ? 'Uploaded' : 'Missing', p.cvUploaded ? 'ok' : 'bad'],
+        ].map(([n, s, c]) => `<div class="list-row"><span style="flex:1">${n}</span><span class="chip ${c}">${s}</span></div>`).join('')}
+      </div>
+      <div class="card">
+        <h3>Who can see my profile?</h3>
+        <label class="check"><input type="checkbox" checked disabled> Denizns platform team</label>
+        <label class="check"><input type="checkbox" ${state.openToWork ? 'checked' : ''} data-action="toggle-open"> Verified employers & recruiters</label>
+        <label class="check"><input type="checkbox" disabled> Service providers (only when I contact them)</label>
+      </div>
+    </aside>
+  </div>`;
+}
+
+function sectionCard(key, title, items, renderItem) {
+  return `
+  <div class="card">
+    <div class="card-head"><h2>${title}</h2><button class="icon-sm" data-action="edit-item" data-key="${key}" title="Add">＋</button></div>
+    ${items.length ? items.map(x => `
+      <div class="section-item">${renderItem(x)}
+        <div class="actions">
+          <button class="icon-sm" data-action="edit-item" data-key="${key}" data-id="${x.id}" title="Edit">✎</button>
+          <button class="icon-sm" data-action="delete-item" data-key="${key}" data-id="${x.id}" title="Remove">🗑</button>
+        </div>
+      </div>`).join('') : `<p class="muted small">Nothing added yet.</p>`}
+  </div>`;
+}
+
+const SECTION_FORMS = {
+  experience: x => `<div class="form-grid">
+    ${field('title', 'Job title', x.title, { required: true })}${field('org', 'Organisation', x.org, { required: true })}
+    ${field('place', 'Location', x.place)}<span></span>
+    ${field('from', 'Start', x.from, { type: 'month' })}${field('to', 'End (leave blank if current)', x.to, { type: 'month' })}
+    ${field('desc', 'Description', x.desc, { type: 'textarea', full: true })}</div>`,
+  education: x => `<div class="form-grid">
+    ${field('school', 'School / university', x.school, { required: true, full: true })}
+    ${field('degree', 'Qualification', x.degree, { full: true })}
+    ${field('from', 'Start year', x.from)}${field('to', 'End year', x.to)}</div>`,
+  certifications: x => `<div class="form-grid">
+    ${field('name', 'Name', x.name, { required: true, full: true })}
+    ${field('issuer', 'Issuing organisation', x.issuer, { full: true })}
+    ${field('issued', 'Issued', x.issued, { type: 'month' })}${field('expiry', 'Expiry date', x.expiry, { type: 'date' })}
+    <p class="small muted full" style="margin:0">Expiry dates appear automatically in your calendar under Tools.</p></div>`,
+};
+const SECTION_TITLES = { experience: 'experience', education: 'education', certifications: 'certification' };
+
+// ================================================================ JOBS
+
+function filteredJobs() {
+  const f = ui.jobFilters;
+  let list = JOBS;
+  if (ui.jobsTab === 'saved') list = list.filter(j => state.saved.includes(j.id));
+  const q = f.q.toLowerCase();
+  return list.filter(j =>
+    (!q || [j.title, j.company, j.sector, ...j.tags].join(' ').toLowerCase().includes(q)) &&
+    (!f.location || j.location === f.location) &&
+    (!f.sector || j.sector === f.sector) &&
+    (!f.type || j.type === f.type));
+}
+
+function matchInfo(j) {
+  const p = state.profile;
+  const reasons = [];
+  if (j.sector === 'Healthcare' && /health|care|nurs/i.test(p.headline)) reasons.push('Matches your healthcare experience');
+  if (p.location.toLowerCase().includes(j.location.toLowerCase())) reasons.push('In your area');
+  if (j.tags.some(t => p.skills.join(' ').toLowerCase().includes(t.toLowerCase()))) reasons.push('Uses your skills');
+  return reasons;
+}
+
+function jobCard(j) {
+  const saved = state.saved.includes(j.id);
+  const applied = state.applied.some(a => a.jobId === j.id);
+  return `
+  <div class="job-card ${ui.selectedJob === j.id ? 'selected' : ''}" data-action="select-job" data-id="${j.id}">
+    <div class="org-logo">${initials(j.company)}</div>
+    <div style="flex:1;min-width:0">
+      <h3>${esc(j.title)}</h3>
+      <div>${esc(j.company)}</div>
+      <div class="job-meta"><span>📍 ${esc(j.location)}</span><span>💷 ${esc(j.salary)}</span><span>🕒 ${esc(j.type)}</span></div>
+      <div class="chips">
+        ${state.sponsorChecks.includes(j.id) ? sponsorChip(j) : ''}
+        ${applied ? '<span class="chip brand">Applied</span>' : ''}
+        <span class="chip">${j.posted === 0 ? 'New today' : `${j.posted}d ago`}</span>
+      </div>
+    </div>
+    <button class="save-btn ${saved ? 'on' : ''}" data-action="toggle-save" data-id="${j.id}" title="${saved ? 'Unsave' : 'Save'}">${saved ? '★' : '☆'}</button>
+  </div>`;
+}
+
+function jobDetail(j) {
+  if (!j) return `<div class="card empty"><div class="ico">💼</div>Select a job to see details</div>`;
+  const saved = state.saved.includes(j.id);
+  const app = state.applied.find(a => a.jobId === j.id);
+  const reasons = matchInfo(j);
+  return `
+  <div class="card job-detail">
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
+      <div class="org-logo">${initials(j.company)}</div>
+      <div><b>${esc(j.company)}</b><div class="small muted">${esc(j.sector)}</div></div>
+    </div>
+    <h2>${esc(j.title)}</h2>
+    <div class="job-meta"><span>📍 ${esc(j.location)}</span><span>💷 ${esc(j.salary)}</span><span>🕒 ${esc(j.type)}</span></div>
+    <div class="chips" style="margin-bottom:14px">${j.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>
+    <div class="chips" style="gap:8px">
+      ${app ? `<span class="chip brand" style="padding:8px 14px">✓ Applied ${fmt(app.date)}</span>` : `<button class="btn accent" data-action="apply" data-id="${j.id}">Apply now</button>`}
+      <button class="btn ghost" data-action="toggle-save" data-id="${j.id}">${saved ? '★ Saved' : '☆ Save'}</button>
+    </div>
+    <hr class="divider">
+    ${reasons.length ? `<h3>Why this matches you</h3><ul class="small" style="padding-left:18px;margin-top:0">${reasons.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}
+    <h3>About the role</h3>
+    <p class="small">${esc(j.desc)}</p>
+    ${sponsorPanel(j)}
+  </div>`;
+}
+
+// --- UK Visa Checker (paid, per-role sponsorship check)
+const CREDIT_PACKS = [
+  { id: 'c1', credits: 1, price: 2.99, label: 'Single check' },
+  { id: 'c5', credits: 5, price: 9.99, label: 'Starter', tag: 'Save 33%' },
+  { id: 'c15', credits: 15, price: 24.99, label: 'Job hunter', tag: 'Best value' },
+];
+
+const sponsorChip = j => j.sponsor
+  ? '<span class="chip ok">✓ Sponsorship available</span>'
+  : '<span class="chip bad">✕ No sponsorship</span>';
+
+const FREE_CHECKS = 10;
+const freeLeft = () => Math.max(0, FREE_CHECKS - (state.freeChecksUsed || 0));
+
+function checkerBar() {
+  const n = state.credits, free = freeLeft();
+  return `
+  <div class="checker-bar">
+    <div class="checker-ico">${icon('idcard', 22)}</div>
+    <div style="flex:1;min-width:0">
+      <b>UK Visa Checker</b>
+      <div class="small muted">Find out whether a role offers visa sponsorship · first ${FREE_CHECKS} checks free, then 1 credit per job</div>
+    </div>
+    <span class="free-pill" title="Free checks remaining">${free} of ${FREE_CHECKS} free left</span>
+    <span class="credit-pill">${n} credit${n === 1 ? '' : 's'}</span>
+    <button class="btn sm" data-action="buy-credits">Buy credits</button>
+  </div>`;
+}
+
+function sponsorPanel(j) {
+  if (state.sponsorChecks.includes(j.id)) {
+    return `<div class="checker-result ${j.sponsor ? 'yes' : 'no'}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:6px"><b>UK Visa Checker result</b>${sponsorChip(j)}</div>
+      <p class="small" style="margin:0">${j.sponsor
+        ? `${esc(j.company)} holds a Home Office sponsor licence and has confirmed this role is open to candidates who need sponsorship.`
+        : `${esc(j.company)} is not offering visa sponsorship for this role. You'd need your own right to work in the UK.`}</p>
+    </div>`;
+  }
+  return `<div class="checker-result">
+    <div style="display:flex;gap:12px;align-items:center">
+      <div class="checker-ico">${icon('idcard', 20)}</div>
+      <div style="flex:1"><b>Is this role sponsored?</b><div class="small muted">Check with the UK Visa Checker · ${freeLeft() ? `free (${freeLeft()} left)` : '1 credit'}</div></div>
+      <button class="btn sm" data-action="check-sponsor" data-id="${j.id}">Check</button>
+    </div>
+  </div>`;
+}
+
+const PIPE = ['Applied', 'Under review', 'Interview', 'Offer'];
+const APPLIED_FILTERS = [
+  ['All', 'grid', ''], ['Applied', 'clock', 'c-amber'], ['Under review', 'fileSearch', 'c-amber'],
+  ['Interview', 'calendar', 'c-blue'], ['Offer', 'award', 'c-green'], ['Withdrawn', 'xCircle', 'c-red'],
+];
+
+function appliedList() {
+  const apps = state.applied;
+  const count = s => s === 'All' ? apps.length : apps.filter(a => a.status === s).length;
+  const f = ui.appliedFilter || 'All';
+  const stats = [['All', 'Total applications', 'c-ink'], ['Under review', 'Under review', 'c-amber'], ['Interview', 'Interviews', 'c-blue'], ['Offer', 'Offers', 'c-green']];
+  const list = f === 'All' ? apps : apps.filter(a => a.status === f);
+  return `
+  <div class="grid g-4" style="margin-bottom:22px">
+    ${stats.map(([k, l, c]) => `<button class="stat-card ${f === k ? 'active' : ''}" data-action="applied-filter" data-f="${k}"><div class="num ${c}">${count(k)}</div><div class="lbl">${l}</div></button>`).join('')}
+  </div>
+  <div class="tabs">
+    ${APPLIED_FILTERS.map(([k, ico, c]) => `<button class="${f === k ? 'active' : ''}" data-action="applied-filter" data-f="${k}"><span class="${f === k ? '' : c}" style="display:inline-flex">${icon(ico, 18)}</span>${k} <span class="count">${count(k)}</span></button>`).join('')}
+  </div>
+  ${!list.length ? `<div class="card empty" style="padding:70px 20px"><div style="color:var(--slate)">${icon('briefcase', 52)}</div>
+    <div style="font-size:1.1rem;color:var(--ink);font-weight:500;margin-top:10px">No applications found</div>
+    <p class="muted">Start applying to jobs</p><button class="btn sm" data-action="jobs-tab" data-tab="all">Browse jobs</button></div>` : ''}
+  <div class="grid g-2">${list.map(a => {
+    const j = jobById(a.jobId);
+    const step = PIPE.indexOf(a.status);
+    return `
+    <div class="card">
+      <div style="display:flex;gap:12px">
+        <div class="org-logo">${initials(j.company)}</div>
+        <div style="flex:1;min-width:0"><b>${esc(j.title)}</b><div class="small">${esc(j.company)} · ${esc(j.location)}</div>
+          <div class="small muted">Applied ${fmt(a.date)}</div></div>
+        <span class="chip ${a.status === 'Interview' || a.status === 'Offer' ? 'ok' : a.status === 'Withdrawn' ? 'bad' : 'brand'}">${a.status}</span>
+      </div>
+      ${a.status !== 'Withdrawn' ? `<div class="pipeline">${PIPE.map((s, i) => `<div class="${i <= step ? 'done' : ''}">${s}</div>`).join('')}</div>` : ''}
+      ${a.note ? `<p class="small" style="margin:8px 0 0;background:var(--bg);padding:8px 10px;border-radius:8px">📌 ${esc(a.note)}</p>` : ''}
+      <div class="chips" style="margin-top:12px;gap:8px">
+        <button class="btn sm subtle" data-action="open-job" data-id="${j.id}">View job</button>
+        ${a.status !== 'Withdrawn' ? `<button class="btn sm ghost" data-action="withdraw" data-id="${j.id}">Withdraw</button>` : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function viewJobs() {
+  const uniq = k => [...new Set(JOBS.map(j => j[k]))].sort();
+  const f = ui.jobFilters;
+  const opt = (k, label) => `<select data-filter="${k}"><option value="">${label}</option>${uniq(k).map(v => `<option ${f[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+  return `
+  <div class="page-head"><div><h1>Jobs</h1><p>Roles from employers across the UK.</p></div></div>
+  ${checkerBar()}
+  <div class="tabs">
+    <button class="${ui.jobsTab === 'all' ? 'active' : ''}" data-action="jobs-tab" data-tab="all">${icon('grid', 18)} All jobs <span class="count">${JOBS.length}</span></button>
+    <button class="${ui.jobsTab === 'saved' ? 'active' : ''}" data-action="jobs-tab" data-tab="saved">${icon('star', 18)} Saved jobs <span class="count">${state.saved.length}</span></button>
+    <button class="${ui.jobsTab === 'applied' ? 'active' : ''}" data-action="jobs-tab" data-tab="applied">${icon('send', 18)} Applied jobs <span class="count">${state.applied.length}</span></button>
+  </div>
+  ${ui.jobsTab === 'applied' ? appliedList() : `
+  <div class="filters" style="grid-template-columns:2fr 1fr 1fr 1fr">
+    <input class="search" type="search" placeholder="Search job title, company or keyword" value="${esc(f.q)}" data-filter="q">
+    ${opt('location', 'All locations')}${opt('sector', 'All sectors')}${opt('type', 'All job types')}
+  </div>
+  <div class="grid g-main-side" style="grid-template-columns:minmax(0,1fr) minmax(0,420px)">
+    <div class="card flush" id="job-list"></div>
+    <div id="job-detail"></div>
+  </div>`}`;
+}
+
+function renderJobResults() {
+  const list = filteredJobs();
+  if (!list.some(j => j.id === ui.selectedJob)) ui.selectedJob = list[0]?.id ?? null;
+  $('#job-list').innerHTML = list.length ? list.map(jobCard).join('') :
+    `<div class="empty"><div class="ico">🔍</div>${ui.jobsTab === 'saved' ? 'No saved jobs yet — tap ☆ on any job to save it.' : 'No jobs match your filters.'}</div>`;
+  $('#job-detail').innerHTML = jobDetail(jobById(ui.selectedJob));
+}
+
+// ================================================================ TOOLS & SKILLS
+
+const TOOLS = [
+  { key: 'calendar', ico: '🗓️', title: 'My calendar', desc: 'Your events, tasks and document expiries in one place' },
+  { key: 'taxman', ico: '🧮', title: 'Listen to Taxman', desc: 'Work out your take-home pay, tax and National Insurance' },
+  { key: 'visa', ico: '🛂', title: 'UK Visa Checker', desc: 'See which visa routes you may qualify for' },
+  { key: 'ilr', ico: '🏡', title: 'Settlement countdown', desc: 'Track your path to Indefinite Leave to Remain' },
+  { key: 'quiz', ico: '🇬🇧', title: 'Life in the UK practice', desc: 'Quick quiz to prepare for the test' },
+];
+
+function toolBadge(key) {
+  if (key === 'calendar') {
+    const n = calItems().filter(i => daysUntil(i.date) >= 0 && daysUntil(i.date) <= 30 && !(i.kind === 'task' && i.done)).length;
+    return n ? `<span class="chip warn">${n} in the next 30 days</span>` : '';
+  }
+  return '';
+}
+function coursesBadge() {
+  const n = COURSES.filter(c => (state.courses[c.id] ?? 0) > 0 && state.courses[c.id] < 100).length;
+  return n ? `<span class="chip brand">${n} in progress</span>` : '';
+}
+
+function viewTools() {
+  const t = TOOLS.find(x => x.key === ui.tool);
+  if (!t) {
+    return `
+    <div class="page-head"><div><h1>Tools</h1><p>Choose a tool to get started.</p></div></div>
+    <div class="grid g-3">
+      ${TOOLS.map(x => `<button class="card hub-tile" data-action="select-tool" data-tool="${x.key}">
+        <div class="ico" style="color:var(--brand)">${icon(TOOL_NAV.find(n => n[0] === x.key)[2], 26)}</div><b style="font-size:1.05rem">${x.title}</b>
+        <span class="small muted">${x.desc}</span>${toolBadge(x.key)}<span class="go">Open →</span></button>`).join('')}
+    </div>`;
+  }
+  const head = `
+    <button class="back" data-action="tools-home">← All tools</button>
+    <div class="page-head"><div><h1>${t.title}</h1><p>${t.desc}</p></div>
+      ${t.key === 'calendar' ? '<button class="btn" data-action="add-task">+ Add task or reminder</button>' : ''}</div>`;
+  if (t.key === 'calendar') {
+    return head + `
+    <div class="grid g-main-side">
+      <div class="card">${calendarHTML()}</div>
+      <aside class="stack">${dayAgendaHTML()}${expiriesHTML()}</aside>
+    </div>`;
+  }
+  return head + `<div class="card" id="tool-panel">${toolPanel()}</div>`;
+}
+
+function coursesHTML() {
+  return `
+  <div class="grid g-3">
+    ${COURSES.map(c => {
+      const pr = state.courses[c.id] ?? 0;
+      return `<div class="card">
+        <div class="chips" style="margin-bottom:8px"><span class="chip brand">${c.tag}</span><span class="chip">${c.level}</span><span class="chip">${c.hours}h</span></div>
+        <b>${esc(c.title)}</b><div class="small muted" style="margin-bottom:10px">${esc(c.provider)}</div>
+        <div class="progress brand"><div style="width:${pr}%"></div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+          <span class="small muted">${pr === 100 ? '✓ Completed' : pr ? `${pr}% complete` : 'Not started'}</span>
+          ${pr === 100 ? '<span class="chip ok">Certificate</span>' : `<button class="btn sm ${pr ? '' : 'subtle'}" data-action="course" data-id="${c.id}">${pr ? 'Continue' : 'Start'}</button>`}
+        </div></div>`;
+    }).join('')}
+  </div>`;
+}
+
+function calendarHTML() {
+  const m = ui.calMonth;
+  const first = new Date(m.getFullYear(), m.getMonth(), 1);
+  const start = new Date(first);
+  start.setDate(1 - ((first.getDay() + 6) % 7)); // back to Monday
+  const items = calItems();
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    if (i >= 35 && d.getMonth() !== m.getMonth()) break;
+    const ds = iso(d);
+    const dayItems = items.filter(x => x.date === ds);
+    cells.push(`<div class="cal-cell ${d.getMonth() !== m.getMonth() ? 'other' : ''} ${ds === todayISO ? 'today' : ''} ${ds === ui.selDay ? 'sel' : ''}" data-action="sel-day" data-date="${ds}">
+      <span class="dnum">${d.getDate()}</span>
+      ${dayItems.slice(0, 3).map(x => `<span class="pill ${x.kind} ${x.done ? 'done' : ''}" title="${esc(x.title)}">${esc(x.title)}</span>`).join('')}
+      ${dayItems.length > 3 ? `<span class="small muted">+${dayItems.length - 3} more</span>` : ''}
+    </div>`);
+  }
+  return `
+  <div class="cal-head">
+    <div style="display:flex;align-items:center;gap:8px">
+      <button class="btn sm subtle" data-action="cal-nav" data-dir="-1">‹</button>
+      <h2 style="margin:0;min-width:150px;text-align:center">${m.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</h2>
+      <button class="btn sm subtle" data-action="cal-nav" data-dir="1">›</button>
+      <button class="btn sm ghost" data-action="cal-nav" data-dir="0">Today</button>
+    </div>
+    <div class="legend"><span><i style="background:var(--event)"></i>Events</span><span><i style="background:var(--warn)"></i>Tasks</span><span><i style="background:var(--bad)"></i>Expiries</span></div>
+  </div>
+  <div class="cal-grid">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<div class="dow">${d}</div>`).join('')}${cells.join('')}</div>`;
+}
+
+function agendaRow(i) {
+  return `<div class="list-row">
+    ${i.kind === 'task' ? `<input type="checkbox" ${i.done ? 'checked' : ''} data-action="toggle-task" data-id="${i.id}">` : `<span class="chip ${i.kind === 'expiry' ? 'bad' : 'event'}" style="padding:2px 6px">${i.kind === 'expiry' ? '⏰' : '📅'}</span>`}
+    <div style="flex:1;min-width:0;${i.done ? 'text-decoration:line-through;opacity:.6' : ''}"><div class="small"><b>${esc(i.title)}</b></div><div class="small muted">${fmt(i.date)}${i.derived ? ' · auto-added' : ''}</div></div>
+    ${i.derived ? '' : `<button class="icon-sm" data-action="del-task" data-id="${i.id}" title="Remove">🗑</button>`}
+  </div>`;
+}
+
+function dayAgendaHTML() {
+  const day = ui.selDay || todayISO;
+  const items = calItems().filter(i => i.date === day);
+  return `<div class="card">
+    <div class="card-head"><h3>${fmt(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h3><button class="btn sm subtle" data-action="add-task" data-date="${day}">+ Add</button></div>
+    ${items.map(agendaRow).join('') || '<p class="small muted" style="margin:0">Nothing scheduled.</p>'}
+  </div>`;
+}
+
+function expiriesHTML() {
+  const items = calItems().filter(i => daysUntil(i.date) >= 0 && (i.kind !== 'task' || !i.done)).slice(0, 6);
+  return `<div class="card"><h3>Next up</h3>${items.map(agendaRow).join('')}</div>`;
+}
+
+// --- Listen to Taxman (2026/27 rUK rates; estimate only)
+function takeHome({ amount, period, hours, pension, code }) {
+  const gross = { year: amount, month: amount * 12, week: amount * 52, hour: amount * hours * 52 }[period] || 0;
+  const pen = gross * (pension || 0) / 100;
+  const taxable = gross - pen;
+  const c = String(code || '').trim().toUpperCase();
+  let pa = 12570;
+  const m = /^(\d{1,5})[LMNT]$/.exec(c);
+  if (m) pa = +m[1] * 10;
+  if (c === '0T' || c === 'BR') pa = 0;
+  if (taxable > 100000) pa = Math.max(0, pa - (taxable - 100000) / 2);
+  const ti = Math.max(0, taxable - pa);
+  let tax;
+  if (c === 'BR') tax = taxable * 0.2;
+  else tax = Math.min(ti, 37700) * 0.2 + Math.max(0, Math.min(ti, 125140) - 37700) * 0.4 + Math.max(0, ti - 125140) * 0.45;
+  const ni = Math.max(0, Math.min(gross, 50270) - 12570) * 0.08 + Math.max(0, gross - 50270) * 0.02;
+  return { gross, pen, tax, ni, net: gross - pen - tax - ni };
+}
+
+function taxResultHTML() {
+  const r = takeHome(ui.tax);
+  if (!r.gross) return '<p class="muted">Enter your pay to see your take-home.</p>';
+  const row = (l, v, cls = '') => `<div class="result-row ${cls}"><span>${l}</span><span>${money(v)}</span><span>${money(v / 12)}</span><span>${money(v / 52)}</span></div>`;
+  const pct = v => (v / r.gross * 100).toFixed(1);
+  return `
+  <div class="result-box">
+    <div class="result-row" style="font-weight:700;color:var(--ink-3);font-size:.78rem;text-transform:uppercase"><span></span><span>Year</span><span>Month</span><span>Week</span></div>
+    ${row('Gross pay', r.gross)}${row('Pension', -r.pen)}${row('Income Tax', -r.tax)}${row('National Insurance', -r.ni)}${row('Take-home pay', r.net, 'total')}
+    <div style="display:flex;height:14px;border-radius:99px;overflow:hidden;margin-top:14px">
+      <div style="width:${pct(r.net)}%;background:var(--brand)" title="Take-home"></div>
+      <div style="width:${pct(r.tax)}%;background:var(--accent)" title="Tax"></div>
+      <div style="width:${pct(r.ni)}%;background:#f4a261" title="NI"></div>
+      <div style="width:${pct(r.pen)}%;background:#9bb5bc" title="Pension"></div>
+    </div>
+    <div class="legend" style="margin-top:8px"><span><i style="background:var(--brand)"></i>Take-home ${pct(r.net)}%</span><span><i style="background:var(--accent)"></i>Tax ${pct(r.tax)}%</span><span><i style="background:#f4a261"></i>NI ${pct(r.ni)}%</span><span><i style="background:#9bb5bc"></i>Pension ${pct(r.pen)}%</span></div>
+  </div>
+  ${/^(BR|0T|D0|D1|NT|K)/i.test(String(ui.tax.code).trim()) || /[XW]|M1/i.test(ui.tax.code) ? '<p class="notice" style="margin-top:12px">This tax code is often an <b>emergency</b> or special code. If you think it\'s wrong, you may be overpaying — a tax adviser in Services can check it for free.</p>' : ''}`;
+}
+
+function viewTaxman() {
+  const t = ui.tax;
+  return `
+  <div class="card-head"><h2>Calculator</h2><span class="chip">Tax year 2026/27 · England, Wales & NI</span></div>
+  <div class="grid g-2">
+    <div class="form-grid" style="align-content:start">
+      <label class="field"><span>Your pay (£)</span><input type="number" min="0" step="any" value="${t.amount}" data-tax="amount"></label>
+      <label class="field"><span>Per</span><select data-tax="period">${[['year', 'Year'], ['month', 'Month'], ['week', 'Week'], ['hour', 'Hour']].map(([v, l]) => `<option value="${v}" ${t.period === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field"><span>Hours per week</span><input type="number" min="0" step="0.5" value="${t.hours}" data-tax="hours"></label>
+      <label class="field"><span>Pension contribution (%)</span><input type="number" min="0" max="100" step="0.5" value="${t.pension}" data-tax="pension"></label>
+      <label class="field full"><span>Tax code (from your payslip)</span><input type="text" value="${esc(t.code)}" data-tax="code" placeholder="1257L"></label>
+      <p class="small muted full" style="margin:0">Estimate only. Assumes a net-pay pension scheme and no student loan. Scottish income tax rates differ.</p>
+    </div>
+    <div id="tax-result">${taxResultHTML()}</div>
+  </div>`;
+}
+
+// --- UK Visa Checker (indicative only)
+function visaResults() {
+  const v = ui.visa;
+  const sal = +v.salary || 0;
+  const res = [];
+  const add = (route, verdict, cls, why) => res.push({ route, verdict, cls, why });
+  if (v.offer === 'yes') {
+    if (sal >= 41700) add('Skilled Worker visa', 'Likely eligible', 'ok', 'Your salary meets the general threshold, subject to the role being at an eligible skill level and the going rate for the occupation.');
+    else if (sal >= 33400) add('Skilled Worker visa', 'Possibly', 'warn', 'Below the general threshold, but reduced thresholds can apply to new entrants (e.g. under 26, recent graduates), PhD-level roles or immigration salary list roles.');
+    else add('Skilled Worker visa', 'Unlikely', 'bad', 'The salary looks below the minimum thresholds for most Skilled Worker roles.');
+    if (v.health === 'yes') add('Health and Care Worker visa', 'Possibly', 'warn', 'For eligible health occupations (e.g. nurses, doctors, allied health professionals) with an approved NHS or care employer. Rules for care worker roles have tightened — check with an adviser.');
+  } else {
+    add('Skilled Worker visa', 'Needs a job offer', 'bad', 'You need a job offer from a Home Office licensed sponsor. Use the UK Visa Checker on the Jobs page to find out whether a role is sponsored.');
+  }
+  if (v.where === 'in' && v.current === 'student') add('Graduate visa', 'Possibly', 'warn', 'If you have successfully completed an eligible UK degree and apply before your Student visa expires.');
+  if (v.talent === 'yes') add('Global Talent visa', 'Worth exploring', 'warn', 'For recognised leaders or emerging leaders in academia/research, arts & culture or digital technology. Requires an endorsement.');
+  if (v.where === 'in' && ['sw', 'hcw'].includes(v.current)) {
+    const yrs = +v.years || 0;
+    if (yrs >= 5) add('Indefinite Leave to Remain', 'Possibly', 'ok', 'You may have the qualifying residence. You will also need Life in the UK and English (B1) — and qualifying periods are under review.');
+    else add('Indefinite Leave to Remain', `~${(5 - yrs).toFixed(1)} years to go`, 'brand', 'Under current rules the Skilled Worker route leads to settlement after a qualifying period (currently 5 years, proposed to increase). Track it in the Settlement countdown.');
+  }
+  return res;
+}
+
+function visaResultHTML() {
+  return `<div class="stack" style="--gap:10px">
+    ${visaResults().map(r => `<div class="card" style="padding:14px 16px;box-shadow:none">
+      <div class="card-head" style="margin-bottom:4px"><b>${r.route}</b><span class="chip ${r.cls}">${r.verdict}</span></div>
+      <p class="small muted" style="margin:0">${r.why}</p></div>`).join('')}
+    <p class="notice">This is an indicative check, not legal advice. Immigration rules change frequently — always confirm with a regulated adviser before applying.</p>
+    <button type="button" class="btn" data-action="go-service" data-cat="Immigration">Speak to a regulated immigration adviser</button>
+  </div>`;
+}
+
+function viewVisa() {
+  const v = ui.visa;
+  const radio = (k, opts) => `<div class="chips">${opts.map(([val, label]) => `<label class="chip ${v[k] === val ? 'brand' : ''}" style="cursor:pointer"><input type="radio" name="visa-${k}" value="${val}" data-visa="${k}" ${v[k] === val ? 'checked' : ''} style="display:none">${label}</label>`).join('')}</div>`;
+  return `
+  <div class="card-head"><h2>Answer a few questions</h2><span class="chip">Indicative only</span></div>
+  <div class="grid g-2">
+    <div class="stack" style="font-size:.9rem">
+      <div><b>Where are you now?</b>${radio('where', [['in', 'In the UK'], ['out', 'Outside the UK']])}</div>
+      ${v.where === 'in' ? `<div><b>Your current visa</b>${radio('current', [['student', 'Student'], ['graduate', 'Graduate'], ['sw', 'Skilled Worker'], ['hcw', 'Health & Care Worker'], ['dependant', 'Dependant'], ['other', 'Other']])}</div>` : ''}
+      <div><b>Do you have a job offer from a licensed sponsor?</b>${radio('offer', [['yes', 'Yes'], ['no', 'Not yet']])}</div>
+      ${v.offer === 'yes' ? `<label class="field"><span>Annual salary offered (£)</span><input type="number" value="${v.salary}" data-visa="salary"></label>
+      <div><b>Is it a health or care role (e.g. nurse, doctor)?</b>${radio('health', [['yes', 'Yes'], ['no', 'No']])}</div>` : ''}
+      ${v.where === 'in' ? `<label class="field"><span>Years continuously living in the UK on your visa</span><input type="number" step="0.5" min="0" value="${v.years}" data-visa="years"></label>` : ''}
+      <div><b>Are you a recognised leader or emerging leader in research, arts or digital tech?</b>${radio('talent', [['yes', 'Yes'], ['no', 'No']])}</div>
+    </div>
+    <div id="visa-result">${visaResultHTML()}</div>
+  </div>`;
+}
+
+// --- Settlement countdown
+function viewILR() {
+  const p = state.profile;
+  const start = parseD(p.visa.start);
+  const eligible = new Date(start); eligible.setFullYear(start.getFullYear() + 5);
+  const applyFrom = new Date(eligible); applyFrom.setDate(eligible.getDate() - 28);
+  const total = eligible - start;
+  const pct = Math.min(100, Math.max(0, Math.round((TODAY - start) / total * 100)));
+  const days = daysUntil(iso(applyFrom));
+  return `
+  <div class="card-head"><h2>Your progress</h2><span class="chip">Based on a 5-year route</span></div>
+  <div class="grid g-2">
+    <div>
+      <label class="field" style="max-width:260px"><span>Start date of your qualifying visa</span><input type="date" value="${p.visa.start}" data-action-change="ilr-start"></label>
+      <div style="margin-top:18px"><div class="progress brand" style="height:14px"><div style="width:${pct}%"></div></div>
+      <p class="small muted" style="margin-top:6px">${pct}% of the qualifying period complete</p></div>
+      <div class="grid g-2" style="margin-top:8px">
+        <div class="card stat"><div class="num">${days > 0 ? days.toLocaleString('en-GB') : 0}</div><div class="lbl">days until you can apply</div></div>
+        <div class="card stat"><div class="num" style="font-size:1.1rem">${fmt(iso(applyFrom))}</div><div class="lbl">earliest application date (28 days early)</div></div>
+      </div>
+    </div>
+    <div>
+      <h3>Checklist</h3>
+      ${[
+        ['Continuous residence (no more than 180 days outside the UK in any 12 months)', true],
+        ['Pass the Life in the UK test', state.courses.k2 === 100],
+        ['English language at B1 or above', true],
+        ['Still employed by a sponsor at the required salary', true],
+      ].map(([t, ok]) => `<div class="list-row"><span>${ok ? '✅' : '⬜'}</span><span class="small">${t}</span></div>`).join('')}
+      <p class="notice" style="margin-top:10px">The government has proposed extending the standard qualifying period for settlement. Check the latest rules with an adviser before planning around a date.</p>
+    </div>
+  </div>`;
+}
+
+// --- Life in the UK quiz
+const QUIZ = [
+  { q: 'What is the capital city of Wales?', o: ['Swansea', 'Cardiff', 'Newport', 'Bangor'], a: 1 },
+  { q: 'Whose patron saint\'s day is celebrated on 1 March?', o: ['St George', 'St Andrew', 'St David', 'St Patrick'], a: 2 },
+  { q: 'In which year did women get the vote at the same age as men?', o: ['1918', '1928', '1945', '1969'], a: 1 },
+  { q: 'Which battle took place in 1066?', o: ['Battle of Hastings', 'Battle of Bannockburn', 'Battle of Waterloo', 'Battle of Britain'], a: 0 },
+  { q: 'How many countries make up the United Kingdom?', o: ['Three', 'Four', 'Five', 'Six'], a: 1 },
+  { q: 'Who wrote the plays Romeo and Juliet and Hamlet?', o: ['Charles Dickens', 'William Shakespeare', 'Jane Austen', 'Robert Burns'], a: 1 },
+];
+
+function viewQuiz() {
+  const score = QUIZ.filter((x, i) => ui.quiz[i] === x.a).length;
+  return `
+  <div class="card-head"><h2>Practice questions</h2>${ui.quizChecked ? `<span class="chip ${score >= 5 ? 'ok' : 'warn'}">Score ${score}/${QUIZ.length}</span>` : ''}</div>
+  <div class="grid g-2">
+    ${QUIZ.map((x, i) => `<div><b class="small">${i + 1}. ${x.q}</b><div class="chips" style="margin-top:6px">
+      ${x.o.map((o, j) => {
+        let cls = ui.quiz[i] === j ? 'brand' : '';
+        if (ui.quizChecked && j === x.a) cls = 'ok';
+        else if (ui.quizChecked && ui.quiz[i] === j) cls = 'bad';
+        return `<button type="button" class="chip ${cls}" style="cursor:pointer" data-action="quiz" data-q="${i}" data-o="${j}">${o}</button>`;
+      }).join('')}</div></div>`).join('')}
+  </div>
+  <div style="margin-top:16px;display:flex;gap:8px">
+    <button class="btn" data-action="quiz-check">Check answers</button>
+    <button class="btn ghost" data-action="quiz-reset">Reset</button>
+    <button class="btn ghost" data-action="course" data-id="k2">Continue full course →</button>
+  </div>`;
+}
+
+function toolPanel() {
+  return { taxman: viewTaxman, visa: viewVisa, ilr: viewILR, quiz: viewQuiz }[ui.tool]();
+}
+
+// ================================================================ EVENTS
+
+const TYPE_COLOURS = { 'Career fair': 'var(--accent)', Workshop: 'var(--brand)', Networking: 'var(--event)', Webinar: '#8e5bd8' };
+
+function filteredEvents() {
+  const f = ui.eventFilters, q = f.q.toLowerCase();
+  return EVENTS.filter(e =>
+    (ui.eventsTab === 'all' || state.registered.includes(e.id)) &&
+    (!q || [e.title, e.host, e.desc].join(' ').toLowerCase().includes(q)) &&
+    (!f.city || e.city === f.city) && (!f.type || e.type === f.type) && (!f.format || e.format === f.format));
+}
+
+function eventCards() {
+  const list = filteredEvents();
+  if (!list.length) return `<div class="card empty" style="grid-column:1/-1"><div class="ico">📅</div>${ui.eventsTab === 'mine' ? "You haven't registered for any events yet." : 'No events match your filters.'}</div>`;
+  return list.map(e => {
+    const reg = state.registered.includes(e.id);
+    return `<div class="card event-card">
+      <div class="banner" style="background:${TYPE_COLOURS[e.type]}"></div>
+      <div style="display:flex;gap:12px;margin-bottom:10px">
+        <div class="date-badge"><small>${fmt(e.date, { month: 'short' })}</small><b>${parseD(e.date).getDate()}</b></div>
+        <div><b>${esc(e.title)}</b><div class="small muted">${esc(e.host)}</div></div>
+      </div>
+      <div class="job-meta" style="margin-top:0"><span>🕒 ${fmt(e.date, { weekday: 'short' })} ${esc(e.time)}</span><span>${e.format === 'Online' ? '💻 Online' : '📍 ' + esc(e.city)}</span></div>
+      <p class="small">${esc(e.desc)}</p>
+      <div class="foot">
+        <div class="chips"><span class="chip">${e.type}</span><span class="chip ${e.price === 'Free' ? 'ok' : ''}">${e.price}</span></div>
+        <button class="btn sm ${reg ? 'ghost' : ''}" data-action="register-event" data-id="${e.id}">${reg ? '✓ Registered' : 'Register'}</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function viewEvents() {
+  const f = ui.eventFilters;
+  const uniq = k => [...new Set(EVENTS.map(e => e[k]))].sort();
+  const opt = (k, label) => `<select data-efilter="${k}"><option value="">${label}</option>${uniq(k).map(v => `<option ${f[k] === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+  return `
+  <div class="page-head"><div><h1>Events</h1><p>Career fairs, workshops, networking and webinars across the UK.</p></div></div>
+  <div class="tabs">
+    <button class="${ui.eventsTab === 'all' ? 'active' : ''}" data-action="events-tab" data-tab="all">All events <span class="count">${EVENTS.length}</span></button>
+    <button class="${ui.eventsTab === 'mine' ? 'active' : ''}" data-action="events-tab" data-tab="mine">My events <span class="count">${state.registered.length}</span></button>
+  </div>
+  <div class="filters" style="grid-template-columns:2fr 1fr 1fr 1fr">
+    <input class="search" type="search" placeholder="Search events" value="${esc(f.q)}" data-efilter="q">
+    ${opt('city', 'All locations')}${opt('type', 'All types')}${opt('format', 'Online & in person')}
+  </div>
+  <div class="grid g-3" id="event-grid">${eventCards()}</div>`;
+}
+
+// ================================================================ SERVICES
+
+function enquiriesCard() {
+  return `<div class="card">
+    <h3>My enquiries</h3>
+    ${state.enquiries.length ? state.enquiries.slice().reverse().map(e => {
+      const p = provById(e.providerId);
+      return `<div class="list-row"><div class="org-logo" style="width:38px;height:38px;font-size:.8rem">${initials(p.name)}</div>
+        <div style="flex:1;min-width:0"><div class="small"><b>${esc(p.name)}</b></div><div class="small muted">${esc(e.service)} · ${fmt(e.date)}</div></div>
+        <span class="chip ${e.status === 'Sent' ? 'warn' : 'ok'}">${e.status}</span></div>`;
+    }).join('') : '<p class="small muted">No enquiries yet.</p>'}
+  </div>`;
+}
+
+const concernCard = `<div class="card">
+  <h3>Not happy with a provider?</h3>
+  <p class="small muted">As a neutral platform we'll step in. Raise a ticket and we'll follow up with the provider for you.</p>
+  <button class="btn sm ghost" data-action="new-ticket" data-category="Service provider">Raise a concern</button>
+</div>`;
+
+function viewServices() {
+  const cat = ui.serviceCat;
+  if (!cat) {
+    const count = k => PROVIDERS.filter(p => p.cat === k).length;
+    return `
+    <div class="page-head"><div><h1>Services &amp; Skills</h1><p>Trusted, regulated providers and courses to grow your career in the UK.</p></div></div>
+    <div class="neutral-banner">
+      <div class="ico">⚖️</div>
+      <div class="small"><b>Denizns is a neutral marketplace.</b> We don't sell these services ourselves and we never rank providers by who pays us. Every provider is checked for the relevant regulation, and your details are only shared when you ask a provider to contact you.</div>
+    </div>
+    <h2>Services</h2>
+    <div class="grid g-4">
+      ${SERVICE_CATEGORIES.map(c => `<button class="card hub-tile" data-action="service-cat" data-cat="${c.key}">
+        <div class="ico">${c.icon}</div><b style="font-size:1.05rem">${c.key}</b>
+        <span class="small muted">${c.blurb}</span>
+        <span class="go">${count(c.key)} provider${count(c.key) === 1 ? '' : 's'} →</span></button>`).join('')}
+    </div>
+    <p style="margin:14px 0 24px"><button class="btn link" data-action="service-cat" data-cat="All">Browse all ${PROVIDERS.length} providers →</button></p>
+    <h2>Skills</h2>
+    <div class="grid g-4" style="margin-bottom:24px">
+      <button class="card hub-tile" data-action="service-cat" data-cat="Skills">
+        <div class="ico" style="color:var(--brand)">${icon('cap', 26)}</div><b style="font-size:1.05rem">Skills courses</b>
+        <span class="small muted">Courses to grow your career in the UK</span>${coursesBadge()}
+        <span class="go">${COURSES.length} courses →</span></button>
+    </div>
+    <div class="grid g-2">${enquiriesCard()}${concernCard}</div>`;
+  }
+
+  if (cat === 'Skills') {
+    return `
+    <button class="back" data-action="services-home">← All services &amp; skills</button>
+    <div class="page-head"><div><h1>Skills courses</h1><p>Courses to grow your career in the UK</p></div></div>
+    ${coursesHTML()}`;
+  }
+  const info = SERVICE_CATEGORIES.find(c => c.key === cat) || { key: 'All services', icon: '✨', blurb: 'Every verified provider on Denizns' };
+  const q = ui.serviceQ.toLowerCase();
+  const list = PROVIDERS.filter(p => (cat === 'All' || p.cat === cat) &&
+    (!q || [p.name, p.cat, p.desc].join(' ').toLowerCase().includes(q)));
+  return `
+  <button class="back" data-action="services-home">← All services &amp; skills</button>
+  <div class="page-head"><div><h1>${info.icon} ${info.key}</h1><p>${info.blurb}</p></div>
+    <input type="search" placeholder="Search providers" value="${esc(ui.serviceQ)}" data-sfilter style="max-width:260px"></div>
+  <div class="grid g-main-side">
+    <div class="grid g-2" style="align-content:start">
+      ${list.map(p => `<div class="card provider">
+        <div style="display:flex;gap:12px;margin-bottom:8px"><div class="org-logo">${initials(p.name)}</div>
+          <div><b>${esc(p.name)}</b><div class="small"><span class="stars">★ ${p.rating}</span> <span class="muted">(${p.reviews} reviews)</span></div></div></div>
+        <div class="chips" style="margin-bottom:8px"><span class="chip brand">${p.cat}</span><span class="chip ok">✓ ${esc(p.regulated)}</span></div>
+        <p class="small" style="margin-bottom:6px">${esc(p.desc)}</p>
+        <p class="small muted" style="margin:0">📍 ${esc(p.area)}</p>
+        <div class="foot"><span class="chip accent">🎁 ${esc(p.offer)}</span><button class="btn sm" data-action="enquire" data-id="${p.id}">Request callback</button></div>
+      </div>`).join('') || '<div class="card empty" style="grid-column:1/-1">No providers found.</div>'}
+    </div>
+    <aside class="stack">${enquiriesCard()}${concernCard}</aside>
+  </div>`;
+}
+
+// ================================================================ SUPPORT
+
+const TICKET_CATS = ['Account & profile', 'Jobs & applications', 'Service provider', 'Events', 'Technical issue', 'Other'];
+const statusChip = s => `<span class="chip ${{ Open: 'brand', 'Awaiting you': 'warn', Resolved: 'ok' }[s] || ''}">${s}</span>`;
+
+function viewSupport() {
+  const t = state.tickets.find(x => x.id === ui.ticket) || state.tickets[0];
+  return `
+  <div class="page-head"><div><h1>Support</h1><p>Questions about the platform, a provider or your account? Our team is here to help.</p></div>
+    <button class="btn accent" data-action="new-ticket">+ Raise a ticket</button></div>
+  <div class="grid g-side-main" style="grid-template-columns:340px minmax(0,1fr)">
+    <div class="card flush">
+      <div style="padding:14px 18px;border-bottom:1px solid var(--line)"><b>My tickets</b></div>
+      ${state.tickets.map(x => `<div class="ticket-row ${t && t.id === x.id ? 'selected' : ''}" data-action="sel-ticket" data-id="${x.id}">
+        <div style="flex:1;min-width:0"><div class="small muted">${x.id} · ${x.category}</div><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.subject)}</div><div class="small muted">Opened ${fmt(x.created)}</div></div>
+        ${statusChip(x.status)}</div>`).join('') || '<div class="empty">No tickets yet.</div>'}
+    </div>
+    <div class="card">
+      ${t ? `
+      <div class="card-head" style="align-items:flex-start">
+        <div><div class="small muted">${t.id} · ${t.category} · ${t.priority} priority</div><h2 style="margin:2px 0 0">${esc(t.subject)}</h2></div>
+        ${statusChip(t.status)}
+      </div>
+      <hr class="divider">
+      <div>${t.thread.map(m => `<div class="msg ${m.from === 'me' ? 'me' : 'them'}"><div class="who">${m.from === 'me' ? 'You' : esc(m.from)} · ${esc(m.at)}</div>${esc(m.text)}</div>`).join('')}</div>
+      ${t.status !== 'Resolved' ? `
+      <form id="reply-form" style="margin-top:14px">
+        <textarea name="text" placeholder="Write a reply…" style="min-height:70px"></textarea>
+        <div style="display:flex;justify-content:space-between;margin-top:8px;gap:8px;flex-wrap:wrap">
+          <button type="button" class="btn ghost sm" data-action="resolve-ticket" data-id="${t.id}">Mark as resolved</button>
+          <button class="btn sm">Send reply</button>
+        </div>
+      </form>` : `<div style="text-align:center;margin-top:14px"><p class="small muted">This ticket is resolved.</p><button class="btn sm ghost" data-action="reopen-ticket" data-id="${t.id}">Reopen ticket</button></div>`}` : '<div class="empty">Select a ticket</div>'}
+    </div>
+  </div>
+  <div class="grid g-main-side" style="margin-top:18px">
+    <div class="card"><h2>Frequently asked questions</h2>${FAQS.map(f => `<details class="faq"><summary>${f.q}</summary><p>${f.a}</p></details>`).join('')}</div>
+    <div class="card"><h3>Other ways to reach us</h3>
+      <div class="list-row"><span>🕘</span><span class="small">Mon–Fri, 9am–6pm (UK time)</span></div>
+      <div class="list-row"><span>⏱️</span><span class="small">Replies within 1 working day · Urgent within 4 hours</span></div>
+      <div class="list-row"><span>🌐</span><span class="small">Support available in English, Hindi, Urdu, Malayalam, Tagalog & Arabic</span></div>
+    </div>
+  </div>`;
+}
+
+// ================================================================ router
+
+const VIEWS = { home: viewHome, profile: viewProfile, jobs: viewJobs, tools: viewTools, events: viewEvents, services: viewServices, support: viewSupport };
+let currentRoute = null;
+let currentHash = null;
+
+// Routes: #/page or #/page/sub — e.g. #/tools/calendar, #/services/Mortgage
+function render() {
+  const [r, sub] = location.hash.replace(/^#\/?/, '').split('/');
+  const route = VIEWS[r] ? r : 'home';
+  const sel = sub ? decodeURIComponent(sub) : null;
+  if (route === 'tools' && sel === 'courses') { location.replace('#/services/Skills'); return; }
+  if (route === 'tools') ui.tool = TOOLS.some(t => t.key === sel) ? sel : null;
+  if (route === 'services') ui.serviceCat = sel === 'All' || sel === 'Skills' || SERVICE_CATEGORIES.some(c => c.key === sel) ? sel : null;
+  const changed = location.hash !== currentHash;
+  currentHash = location.hash;
+  currentRoute = route;
+  $('#app').innerHTML = VIEWS[route]();
+  if (route === 'jobs' && ui.jobsTab !== 'applied') renderJobResults();
+  renderNav(route);
+  if (changed) window.scrollTo(0, 0);
+}
+
+function go(route, sub) {
+  const h = '#/' + route + (sub ? '/' + encodeURIComponent(sub) : '');
+  if (location.hash === h) render();
+  else location.hash = h;
+}
+
+window.addEventListener('hashchange', render);
+
+// ================================================================ actions
+
+const actions = {
+  'close-modal': closeModal,
+  'modal-backdrop': (d, el, e) => { if (e.target === el) closeModal(); },
+
+  reset() {
+    try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
+    state = seedState();
+    toast('Demo data reset');
+    render();
+  },
+
+  // --- profile
+  'edit-intro'() {
+    const p = state.profile;
+    openModal({
+      title: 'Edit intro',
+      body: `<div class="form-grid">
+        ${field('name', 'Full name', p.name, { required: true, full: true })}
+        ${field('headline', 'Headline', p.headline, { full: true })}
+        ${field('location', 'Location', p.location)}${field('nationality', 'Nationality', p.nationality)}
+        ${field('email', 'Email', p.email, { type: 'email' })}${field('phone', 'Phone', p.phone)}
+        ${selectField('visaType', 'Visa / immigration status', ['Health and Care Worker visa', 'Skilled Worker visa', 'Graduate visa', 'Student visa', 'Dependant visa', 'Global Talent visa', 'Indefinite Leave to Remain', 'EU Settlement Scheme (settled)', 'British citizen', 'Other'], p.visa.type, { full: true })}
+        ${field('visaStart', 'Visa start date', p.visa.start, { type: 'date' })}${field('visaExpiry', 'Visa expiry date', p.visa.expiry, { type: 'date' })}
+        ${field('openTo', 'Open to (comma separated)', p.openTo.join(', '), { full: true })}</div>`,
+      onSubmit(d) {
+        Object.assign(p, { name: d.name, headline: d.headline, location: d.location, nationality: d.nationality, email: d.email, phone: d.phone });
+        p.visa = { type: d.visaType, start: d.visaStart, expiry: d.visaExpiry };
+        p.openTo = d.openTo.split(',').map(s => s.trim()).filter(Boolean);
+        save(); render(); toast('Profile updated');
+      },
+    });
+  },
+  'edit-about'() {
+    openModal({
+      title: 'Edit about', body: field('about', 'Summary', state.profile.about, { type: 'textarea', placeholder: 'Your experience, strengths and what you are looking for' }),
+      onSubmit(d) { state.profile.about = d.about; save(); render(); toast('Saved'); },
+    });
+  },
+  'edit-list'({ key }) {
+    openModal({
+      title: `Edit ${key}`, body: field('v', `${key[0].toUpperCase() + key.slice(1)} (comma separated)`, state.profile[key].join(', '), { type: 'textarea' }),
+      onSubmit(d) { state.profile[key] = d.v.split(',').map(s => s.trim()).filter(Boolean); save(); render(); toast('Saved'); },
+    });
+  },
+  'edit-item'({ key, id }) {
+    const list = state.profile[key];
+    const existing = list.find(x => x.id === id);
+    openModal({
+      title: `${existing ? 'Edit' : 'Add'} ${SECTION_TITLES[key]}`,
+      body: SECTION_FORMS[key](existing || {}),
+      onSubmit(d) {
+        if (existing) Object.assign(existing, d);
+        else list.unshift({ id: uid(key[0]), ...d });
+        save(); render(); toast(existing ? 'Updated' : 'Added to your profile');
+      },
+    });
+  },
+  'delete-item'({ key, id }) {
+    askConfirm('Remove item?', 'Remove this item from your profile?', 'Remove', () => {
+      state.profile[key] = state.profile[key].filter(x => x.id !== id);
+      save(); render(); toast('Removed');
+    });
+  },
+  'add-section'() {
+    openModal({
+      title: 'Add to profile',
+      body: `<div class="stack">${[['experience', '💼 Work experience'], ['education', '🎓 Education'], ['certifications', '📜 Licence or certification']].map(([k, l]) =>
+        `<button type="button" class="cat-tile" style="width:100%" data-action="edit-item" data-key="${k}"><b>${l}</b></button>`).join('')}
+        <button type="button" class="cat-tile" style="width:100%" data-action="edit-list" data-key="skills"><b>🛠 Skills</b></button>
+        <button type="button" class="cat-tile" style="width:100%" data-action="edit-list" data-key="languages"><b>🗣 Languages</b></button></div>`,
+    });
+  },
+  'upload-cv'() {
+    openModal({
+      title: 'Upload your CV',
+      body: `<p class="small muted">PDF or Word, up to 10MB. Employers you apply to will receive this CV.</p>
+        <input type="file" name="cv" accept=".pdf,.doc,.docx">
+        <p class="small muted" style="margin-top:12px">Don't have a UK-style CV? Try the free <b>Writing a UK-Style CV</b> course in Services &amp; Skills.</p>`,
+      submitLabel: 'Upload',
+      onSubmit() { state.profile.cvUploaded = true; save(); render(); toast('CV uploaded'); },
+    });
+  },
+  'toggle-open'() {
+    state.openToWork = !state.openToWork; save(); render();
+    toast(state.openToWork ? 'Verified employers can now find you' : 'Your profile is hidden from employers');
+  },
+
+  // --- jobs
+  'jobs-tab'({ tab }) { ui.jobsTab = tab; go('jobs'); },
+  'applied-filter'({ f }) { ui.appliedFilter = f; render(); },
+  'select-job'({ id }) { ui.selectedJob = id; renderJobResults(); if (innerWidth < 1080) $('#job-detail').scrollIntoView({ behavior: 'smooth' }); },
+  'open-job'({ id }) { ui.jobsTab = 'all'; ui.jobFilters = { q: '', location: '', sector: '', type: '' }; ui.selectedJob = id; go('jobs'); },
+  'toggle-save'({ id }, el, e) {
+    e.stopPropagation();
+    const i = state.saved.indexOf(id);
+    if (i >= 0) state.saved.splice(i, 1); else state.saved.push(id);
+    save(); render();
+    toast(i >= 0 ? 'Removed from saved jobs' : 'Job saved');
+  },
+  apply({ id }) {
+    const j = jobById(id), p = state.profile;
+    openModal({
+      title: `Apply — ${esc(j.title)}`,
+      body: `<p class="small muted" style="margin-top:0">${esc(j.company)} · ${esc(j.location)}</p>
+        <div class="card" style="box-shadow:none;padding:14px;margin-bottom:14px;display:flex;gap:12px;align-items:center">
+          <div class="avatar" style="flex:none">${initials(p.name)}</div><div><b>${esc(p.name)}</b><div class="small muted">${esc(p.headline)}</div></div></div>
+        <div class="form-grid">
+          ${field('email', 'Email', p.email, { type: 'email', required: true })}${field('phone', 'Phone', p.phone, { required: true })}
+          ${selectField('cv', 'CV', [p.cvUploaded ? 'My uploaded CV' : 'Generate from my Denizns profile', 'Generate from my Denizns profile'].filter((v, i, a) => a.indexOf(v) === i), '', { full: true })}
+          ${field('cover', 'Cover note (optional)', '', { type: 'textarea', full: true, placeholder: 'Why are you interested in this role?' })}
+          <label class="check full"><input type="checkbox" name="consent" required> I agree to Denizns sharing my profile, CV and right-to-work status with ${esc(j.company)} for this application.</label>
+        </div>`,
+      submitLabel: 'Submit application',
+      onSubmit() {
+        state.applied.unshift({ jobId: id, date: todayISO, status: 'Applied', note: '' });
+        save(); render(); toast('Application sent! Track it under Applied jobs');
+      },
+    });
+  },
+  'buy-credits'() {
+    openModal({
+      title: 'Buy UK Visa Checker credits',
+      body: `<p class="small muted" style="margin-top:0">${freeLeft() ? `You still have <b>${freeLeft()} free checks</b>. ` : `You've used all ${FREE_CHECKS} free checks. `}Each credit reveals whether one more job offers visa sponsorship. Credits never expire. You have <b>${state.credits}</b>.</p>
+        <div class="stack" style="--gap:10px">
+          ${CREDIT_PACKS.map((p, i) => `<label class="pack">
+            <input type="radio" name="pack" value="${p.id}" ${i === 1 ? 'checked' : ''}>
+            <div style="flex:1"><b>${p.credits} credit${p.credits === 1 ? '' : 's'}</b> <span class="small muted">· ${p.label}</span>
+              ${p.tag ? `<span class="chip accent" style="margin-left:6px">${p.tag}</span>` : ''}</div>
+            <b>£${p.price.toFixed(2)}</b></label>`).join('')}
+        </div>
+        <p class="notice" style="margin-top:14px">Prototype: no payment is taken. In the live portal this step goes to a secure card checkout.</p>`,
+      submitLabel: 'Continue to payment',
+      onSubmit(d) {
+        const p = CREDIT_PACKS.find(x => x.id === d.pack);
+        state.credits += p.credits;
+        save(); render(); toast(`${p.credits} credit${p.credits === 1 ? '' : 's'} added — you now have ${state.credits}`);
+      },
+    });
+  },
+  'check-sponsor'({ id }) {
+    const j = jobById(id);
+    const reveal = msg => {
+      state.sponsorChecks.push(id);
+      save(); render();
+      toast(`${j.sponsor ? 'Sponsorship available' : 'No sponsorship for this role'} · ${msg}`);
+    };
+    if (freeLeft()) {
+      state.freeChecksUsed = (state.freeChecksUsed || 0) + 1;
+      reveal(freeLeft() ? `${freeLeft()} free check${freeLeft() === 1 ? '' : 's'} left` : 'that was your last free check');
+      return;
+    }
+    if (state.credits < 1) { toast(`You've used your ${FREE_CHECKS} free checks — buy credits to keep checking`); actions['buy-credits'](); return; }
+    openModal({
+      title: 'Use 1 credit?',
+      body: `<p style="margin-top:0">Check whether <b>${esc(j.title)}</b> at ${esc(j.company)} offers visa sponsorship.</p>
+        <p class="small muted">You have ${state.credits} credit${state.credits === 1 ? '' : 's'}. The result stays unlocked on this job.</p>`,
+      submitLabel: 'Use 1 credit',
+      onSubmit() {
+        state.credits -= 1;
+        reveal(`${state.credits} credit${state.credits === 1 ? '' : 's'} left`);
+      },
+    });
+  },
+  withdraw({ id }) {
+    askConfirm('Withdraw application?', 'The employer will be told you are no longer interested in this role.', 'Withdraw', () => {
+      state.applied.find(x => x.jobId === id).status = 'Withdrawn';
+      save(); render(); toast('Application withdrawn');
+    });
+  },
+
+  // --- tools & calendar
+  'go-tool'({ tool }, el, e) { e.preventDefault(); go('tools', tool); },
+  'select-tool'({ tool }) { go('tools', tool); },
+  'tools-home'() { go('tools'); },
+  'cal-nav'({ dir }) {
+    const m = ui.calMonth;
+    ui.calMonth = +dir === 0 ? new Date(TODAY.getFullYear(), TODAY.getMonth(), 1) : new Date(m.getFullYear(), m.getMonth() + +dir, 1);
+    if (+dir === 0) ui.selDay = todayISO;
+    render();
+  },
+  'sel-day'({ date }) { ui.selDay = date; render(); },
+  'add-task'({ date }) {
+    openModal({
+      title: 'Add to calendar',
+      body: `<div class="form-grid">
+        ${field('title', 'Title', '', { required: true, full: true, placeholder: 'e.g. Renew DBS, Call landlord' })}
+        ${field('date', 'Date', date || ui.selDay || todayISO, { type: 'date', required: true })}
+        <label class="field"><span>Type</span><select name="kind"><option value="task">Task</option><option value="event">Event / appointment</option><option value="expiry">Expiry / deadline</option></select></label></div>`,
+      submitLabel: 'Add',
+      onSubmit(d) {
+        state.cal.push({ id: uid('cal'), title: d.title, date: d.date, kind: d.kind, done: false });
+        ui.selDay = d.date;
+        const dd = parseD(d.date); ui.calMonth = new Date(dd.getFullYear(), dd.getMonth(), 1);
+        save(); render(); toast('Added to your calendar');
+      },
+    });
+  },
+  'toggle-task'({ id }) { const t = state.cal.find(x => x.id === id); t.done = !t.done; save(); render(); },
+  'del-task'({ id }) { state.cal = state.cal.filter(x => x.id !== id); save(); render(); toast('Removed'); },
+  course({ id }) {
+    const c = COURSES.find(x => x.id === id);
+    state.courses[id] = Math.min(100, (state.courses[id] || 0) + 20);
+    save(); render();
+    toast(state.courses[id] === 100 ? `🎉 Completed “${c.title}”` : `Progress saved — ${state.courses[id]}%`);
+  },
+  quiz({ q, o }) { if (ui.quizChecked) return; ui.quiz[q] = +o; $('#tool-panel').innerHTML = toolPanel(); },
+  'quiz-check'() { ui.quizChecked = true; $('#tool-panel').innerHTML = toolPanel(); },
+  'quiz-reset'() { ui.quiz = {}; ui.quizChecked = false; $('#tool-panel').innerHTML = toolPanel(); },
+
+  // --- events
+  'events-tab'({ tab }) { ui.eventsTab = tab; render(); },
+  'register-event'({ id }) {
+    const e = eventById(id);
+    if (state.registered.includes(id)) {
+      askConfirm('Cancel registration?', `Cancel your place at “${esc(e.title)}”?`, 'Cancel my place', () => {
+        state.registered = state.registered.filter(x => x !== id);
+        save(); render(); toast('Registration cancelled');
+      });
+      return;
+    }
+    openModal({
+      title: 'Register for event',
+      body: `<b>${esc(e.title)}</b><p class="small muted">${fmt(e.date, { weekday: 'long', day: 'numeric', month: 'long' })} · ${esc(e.time)} · ${e.format === 'Online' ? 'Online' : esc(e.city)}</p>
+        <p class="small">Hosted by ${esc(e.host)} · ${e.price}</p>
+        <label class="check"><input type="checkbox" name="share" checked> Share my profile with the organiser so recruiters can find me at the event</label>
+        <label class="check" style="margin-top:8px"><input type="checkbox" checked disabled> Add to my Denizns calendar</label>`,
+      submitLabel: 'Confirm registration',
+      onSubmit() { state.registered.push(id); save(); render(); toast('You’re registered — added to your calendar'); },
+    });
+  },
+
+  // --- services
+  'go-service'({ cat }, el, e) { e?.preventDefault(); closeModal(); go('services', cat); },
+  'service-cat'({ cat }) { ui.serviceQ = ''; go('services', cat); },
+  'services-home'() { go('services'); },
+  enquire({ id }) {
+    const p = provById(id), me = state.profile;
+    const services = {
+      Immigration: ['Visa extension', 'Switching visa', 'Indefinite Leave to Remain', 'British citizenship', 'Dependant / family visa', 'Other'],
+      Recruitment: ['Find a sponsored role', 'CV review', 'Interview coaching'],
+      Mortgage: ['Mortgage in principle', 'First-time buyer mortgage', 'Remortgage'],
+      Insurance: ['Life insurance', 'Income protection', 'Home insurance', 'Car insurance'],
+      Banking: ['Open a current account', 'Build credit history'],
+      'Tax & Accounting': ['Tax code check', 'Self-assessment', 'Tax refund'],
+      Accommodation: ['Find a rental', 'Right to Rent help'],
+      Qualifications: ['NMC registration', 'OSCE preparation', 'ECCTIS statement'],
+    }[p.cat];
+    openModal({
+      title: `Request a callback`,
+      body: `<p style="margin-top:0"><b>${esc(p.name)}</b> <span class="chip ok">✓ ${esc(p.regulated)}</span></p>
+        <div class="form-grid">
+          ${selectField('service', 'What do you need help with?', services, services[0], { full: true })}
+          <label class="field"><span>Contact me by</span><select name="via"><option>Phone</option><option>Email</option><option>WhatsApp</option></select></label>
+          <label class="field"><span>Best time</span><select name="when"><option>Morning</option><option>Afternoon</option><option>Evening</option></select></label>
+          ${field('msg', 'Anything they should know? (optional)', '', { type: 'textarea', full: true })}
+          <label class="check full"><input type="checkbox" name="consent" required> I consent to Denizns sharing my name, ${esc(me.email)}, ${esc(me.phone)} and relevant profile details with ${esc(p.name)} for this enquiry only.</label>
+        </div>`,
+      submitLabel: 'Send request',
+      onSubmit(d) {
+        state.enquiries.push({ id: uid('q'), providerId: id, service: d.service, date: todayISO, status: 'Sent' });
+        save(); render(); toast(`Request sent — ${p.name} will be in touch within 2 working days`);
+      },
+    });
+  },
+
+  // --- support
+  'sel-ticket'({ id }) { ui.ticket = id; render(); },
+  'new-ticket'({ category }) {
+    openModal({
+      title: 'Raise a support ticket',
+      body: `<div class="form-grid">
+        ${selectField('category', 'Category', TICKET_CATS, category || TICKET_CATS[0])}
+        ${selectField('priority', 'Priority', ['Normal', 'Urgent'], 'Normal')}
+        ${field('subject', 'Subject', '', { required: true, full: true, placeholder: 'Briefly describe your issue' })}
+        ${field('desc', 'Details', '', { type: 'textarea', required: true, full: true, placeholder: 'Tell us what happened and what you need' })}
+        <label class="field full"><span>Attachment (optional)</span><input type="file" name="file"></label></div>`,
+      submitLabel: 'Submit ticket',
+      onSubmit(d) {
+        const id = 'DZ-' + (1043 + state.tickets.length);
+        const now = `${todayISO} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`;
+        state.tickets.unshift({
+          id, subject: d.subject, category: d.category, priority: d.priority, status: 'Open', created: todayISO,
+          thread: [
+            { from: 'me', at: now, text: d.desc },
+            { from: 'Denizns Support (auto-reply)', at: now, text: `Thanks — we've received ticket ${id}. A member of the team will reply within ${d.priority === 'Urgent' ? '4 hours' : '1 working day'}.` },
+          ],
+        });
+        ui.ticket = id;
+        save(); go('support'); toast(`Ticket ${id} created`);
+      },
+    });
+  },
+  'resolve-ticket'({ id }) { state.tickets.find(t => t.id === id).status = 'Resolved'; save(); render(); toast('Ticket resolved'); },
+  'reopen-ticket'({ id }) { state.tickets.find(t => t.id === id).status = 'Open'; save(); render(); },
+
+  // --- shell
+  'toggle-sidebar'() {
+    sidebarCollapsed = !sidebarCollapsed;
+    try { localStorage.setItem('denizns-sidebar', sidebarCollapsed ? 'collapsed' : 'open'); } catch (e) { /* ignore */ }
+    document.body.classList.toggle('collapsed', sidebarCollapsed);
+  },
+  'go-support'() { go('support'); },
+
+  // --- notifications
+  notifications() {
+    const list = notifications();
+    openModal({
+      title: 'Notifications', hideCancel: true,
+      body: list.length ? list.map(n => `<a class="list-row" href="#/${n.go}" data-action="close-modal" style="color:inherit"><span style="font-size:1.2rem">${n.icon}</span><span class="small">${esc(n.text)}</span></a>`).join('') : '<p class="muted">You are all caught up.</p>',
+    });
+  },
+};
+
+// ---- delegated events
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.tagName === 'INPUT' && el.type === 'checkbox' && !['toggle-task', 'toggle-open'].includes(el.dataset.action)) return;
+  const fn = actions[el.dataset.action];
+  if (!fn) return;
+  if (el.tagName === 'A' && el.dataset.action !== 'close-modal') e.preventDefault();
+  fn(el.dataset, el, e);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.filter) {
+    ui.jobFilters[t.dataset.filter] = t.type === 'checkbox' ? t.checked : t.value;
+    renderJobResults();
+  } else if (t.dataset.efilter) {
+    ui.eventFilters[t.dataset.efilter] = t.value;
+    $('#event-grid').innerHTML = eventCards();
+  } else if (t.hasAttribute('data-sfilter')) {
+    ui.serviceQ = t.value;
+    const pos = t.selectionStart;
+    render();
+    const s = $('[data-sfilter]'); s.focus(); s.setSelectionRange(pos, pos);
+  } else if (t.dataset.tax) {
+    const k = t.dataset.tax;
+    ui.tax[k] = k === 'period' || k === 'code' ? t.value : parseFloat(t.value) || 0;
+    $('#tax-result').innerHTML = taxResultHTML();
+  } else if (t.dataset.visa) {
+    const k = t.dataset.visa;
+    ui.visa[k] = t.value;
+    if (t.type === 'radio') $('#tool-panel').innerHTML = toolPanel();
+    else $('#visa-result').innerHTML = visaResultHTML();
+  }
+});
+
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.actionChange === 'ilr-start' && t.value) {
+    state.profile.visa.start = t.value; save();
+    $('#tool-panel').innerHTML = toolPanel();
+  }
+});
+
+document.addEventListener('submit', e => {
+  if (e.target.id !== 'reply-form') return;
+  e.preventDefault();
+  const text = new FormData(e.target).get('text').trim();
+  if (!text) return;
+  const t = state.tickets.find(x => x.id === (ui.ticket || state.tickets[0].id));
+  t.thread.push({ from: 'me', at: `${todayISO} ${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`, text });
+  if (t.status === 'Awaiting you') t.status = 'Open';
+  save(); render(); toast('Reply sent');
+});
+
+ui.selDay = todayISO;
+render();
