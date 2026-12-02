@@ -251,6 +251,12 @@
 [data-theme^="iris"] .job-card:hover { background: var(--lilac-100); }
 [data-theme^="iris"] .job-card.selected { background: #fff; box-shadow: inset 3px 0 0 var(--primary); }
 
+/* ---------- events (as in the Iris prototype) ---------- */
+[data-theme^="iris"] .ev-type { background: var(--lilac-100); color: var(--ink-3); font-weight: 500; }
+[data-theme^="iris"] .ev-price, [data-theme^="iris"] .ev-price.ok { background: var(--tag-bg); color: var(--primary); }
+[data-theme^="iris"] .ev-when svg { color: var(--lilac-400); }
+[data-theme^="iris"] .btn.ev-done, [data-theme^="iris"] .btn.ev-done:hover { background: var(--tag-bg); color: var(--primary); filter: none; }
+
 /* ---------- calendar ---------- */
 [data-theme^="iris"] .cal-grid, [data-theme^="iris"] .cal-grid .dow, [data-theme^="iris"] .cal-cell { border-color: var(--line); }
 [data-theme^="iris"] .cal-grid .dow { background: var(--lilac-100); color: var(--ink-3); }
@@ -319,11 +325,13 @@
 [data-theme^="iris"] .sx-meta span, [data-theme^="iris"] .sx-pill { background: rgba(255, 255, 255, .9); color: var(--ink-2); }
 [data-theme^="iris"] .sx-ring .kd-rc b { color: var(--primary); }
 
-/* ---------- footer ---------- */
-[data-theme^="iris"] .site-foot { background: var(--surface); border: 1px solid var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 22px; }
+/* ---------- footer: light lilac surface (layout lives in aurora.css) ---------- */
+[data-theme^="iris"] .site-foot { --sf-bg: var(--surface); --sf-edge: var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 18px; }
 [data-theme^="iris"] .sf-mark { color: var(--primary); }
+[data-theme^="iris"] .sf-meta svg { color: var(--primary); }
+[data-theme^="iris"] .sf-links a { color: var(--ink-2); }
 [data-theme^="iris"] .sf-links a:hover { color: var(--primary); }
-[data-theme^="iris"] .sf-bottom { border-top-color: var(--line); }
+[data-theme^="iris"] .sf-text-btn:hover { color: var(--primary); background: var(--lilac-100); }
 
 /* ---------- motion ----------
    Page entrance, modal and toast animations are shared in base.css.

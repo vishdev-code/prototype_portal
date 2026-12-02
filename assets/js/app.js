@@ -1085,19 +1085,19 @@ function eventCards() {
   if (!list.length) return `<div class="card empty" style="grid-column:1/-1"><div class="ico">${icon('calendar', 28)}</div>${ui.eventsTab === 'mine' ? "You haven't registered for any events yet." : 'No events match your filters.'}</div>`;
   return list.map(e => {
     const reg = state.registered.includes(e.id);
-    return `<div class="card event-card">
-      <div class="banner" style="background:${TYPE_COLOURS[e.type]}"></div>
-      <div style="display:flex;gap:12px;margin-bottom:10px">
+    return `<article class="card event-card">
+      <div class="ev-top">
         <div class="date-badge"><small>${fmt(e.date, { month: 'short' })}</small><b>${parseD(e.date).getDate()}</b></div>
-        <div><b>${esc(e.title)}</b><div class="small muted">${esc(e.host)}</div></div>
+        <div><h3>${esc(e.title)}</h3><p class="ev-host">${esc(e.host)}</p></div>
       </div>
-      <div class="job-meta" style="margin-top:0"><span>${ii('clock')} ${fmt(e.date, { weekday: 'short' })} ${esc(e.time)}</span><span>${e.format === 'Online' ? ii('monitor') + ' Online' : ii('pin') + ' ' + esc(e.city)}</span></div>
-      <p class="small">${esc(e.desc)}</p>
-      <div class="foot">
-        <div class="chips"><span class="chip">${e.type}</span><span class="chip ${e.price === 'Free' ? 'ok' : ''}">${e.price}</span></div>
-        <button class="btn sm ${reg ? 'ghost' : ''}" data-action="register-event" data-id="${e.id}">${reg ? `${ii('check')} Registered` : 'Register'}</button>
+      <div class="ev-when"><span>${ii('clock', 14)} ${fmt(e.date, { weekday: 'short' })} ${esc(e.time)}</span><span>${e.format === 'Online' ? ii('monitor', 14) + ' Online' : ii('pin', 14) + ' ' + esc(e.city)}</span></div>
+      <p class="ev-desc">${esc(e.desc)}</p>
+      <div class="ev-foot">
+        <span class="chip ev-type"><i style="background:${TYPE_COLOURS[e.type] || 'currentColor'}"></i>${esc(e.type)}</span>
+        <span class="chip ev-price ${e.price === 'Free' ? 'ok' : ''}">${esc(e.price)}</span>
+        <button class="btn sm ${reg ? 'ev-done' : ''}" data-action="register-event" data-id="${e.id}" ${reg ? 'aria-label="Registered — select to manage your place"' : ''}>${reg ? `${ii('check')} Registered` : 'Register'}</button>
       </div>
-    </div>`;
+    </article>`;
   }).join('');
 }
 
@@ -1298,22 +1298,36 @@ function pageTitle(route, sel) {
 }
 
 function siteFooter() {
+  const link = (href, label) => `<a href="${href}">${label}</a>`;
+  const svc = key => `#/services/${encodeURIComponent(key)}`;
   return `
   <footer class="site-foot">
-    <div class="sf-top">
+    <div class="sf-main">
       <div class="sf-brand">
-        <span class="sf-mark"><span class="wm-d">D</span>ENIZNS</span>
+        <a class="sf-mark" href="#/home" aria-label="Denizns home"><span class="wm-d">D</span>ENIZNS</a>
         <p>Your one place for UK jobs, career tools, events and trusted services.</p>
+        <ul class="sf-meta">
+          <li>${ii('shield', 14)} Neutral platform · verified, regulated providers</li>
+          <li>${ii('clock', 14)} Support Mon–Fri, 9am–6pm UK · replies within 1 working day</li>
+        </ul>
       </div>
       <nav class="sf-links" aria-label="Footer">
-        <div><b>Portal</b><a href="#/jobs">Jobs</a><a href="#/tools">Tools</a><a href="#/events">Events</a><a href="#/services">Services &amp; Skills</a></div>
-        <div><b>Help</b><a href="#/support">Support &amp; FAQs</a><a href="#/support" data-action="new-ticket">Raise a ticket</a><a href="#/profile">My profile</a></div>
-        <div><b>Denizns</b><a href="https://denizns.co.uk" target="_blank" rel="noopener">denizns.co.uk ${ii('arrowRight', 13)}</a></div>
+        <div><p class="sf-h">Explore</p>
+          ${link('#/home', 'Home')}${link('#/jobs', 'Jobs')}${link('#/events', 'Events')}${link('#/tools', 'Tools')}${link('#/services', 'Services &amp; Skills')}</div>
+        <div><p class="sf-h">Tools</p>
+          ${TOOL_NAV.map(([k, label]) => link(`#/tools/${k}`, esc(label))).join('')}</div>
+        <div><p class="sf-h">Services</p>
+          ${SERVICE_CATEGORIES.slice(0, 4).map(c => link(svc(c.key), esc(c.key))).join('')}${link(svc('All'), 'All providers')}</div>
+        <div><p class="sf-h">Help</p>
+          ${link('#/support', 'Support &amp; FAQs')}<a href="#/support" data-action="new-ticket">Raise a ticket</a>${link('#/profile', 'My profile')}<a href="https://denizns.co.uk" target="_blank" rel="noopener">denizns.co.uk</a></div>
       </nav>
     </div>
     <div class="sf-bottom">
-      <span>© ${new Date().getFullYear()} Denizns · Prototype with sample data</span>
-      <button class="btn link small" data-action="reset">Reset demo data</button>
+      <p>© ${new Date().getFullYear()} Denizns · Prototype with sample data · Denizns doesn’t give immigration advice; regulated providers do.</p>
+      <div class="sf-bottom-actions">
+        <button type="button" class="sf-text-btn" data-action="reset">Reset demo data</button>
+        <button type="button" class="sf-text-btn" data-action="back-to-top">Back to top ${ii('arrowRight', 13)}</button>
+      </div>
     </div>
   </footer>`;
 }
@@ -1709,6 +1723,10 @@ const actions = {
     document.body.classList.toggle('collapsed', sidebarCollapsed);
   },
   'go-support'() { go('support'); },
+  'back-to-top'() {
+    window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    $('#app').focus({ preventScroll: true });
+  },
 
   // --- notifications
   'toggle-notifs'() {

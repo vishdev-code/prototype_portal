@@ -303,9 +303,21 @@ textarea { resize: vertical; min-height: 90px; }
 .notice { background: var(--warn-50); color: #7a5313; border-radius: 10px; padding: 10px 14px; font-size: .84rem; }
 
 /* ---------- Events & services ---------- */
-.event-card { display: flex; flex-direction: column; }
-.event-card .banner { height: 8px; border-radius: 8px 8px 0 0; margin: -20px -20px 16px; }
-.event-card .foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; padding-top: 12px; }
+/* event card: date + title, when/where, description, then tags with the action on the right */
+#event-grid { gap: 20px; }
+.event-card { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; }
+.ev-top { display: flex; gap: 12px; align-items: flex-start; }
+.ev-top .date-badge { width: 44px; }
+.ev-top h3 { margin: 0; font-size: .95rem; line-height: 1.35; font-weight: 600; }
+.ev-host { margin: 3px 0 0; font-size: .83rem; color: var(--ink-3); }
+.ev-when { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .83rem; color: var(--ink-3); }
+.ev-when span { display: inline-flex; align-items: center; gap: 5px; }
+.ev-desc { margin: 0; font-size: .86rem; line-height: 1.55; color: var(--ink-2); }
+.ev-foot { margin-top: auto; padding-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ev-foot .btn { margin-left: auto; }
+.ev-type i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+.btn.ev-done { background: var(--ok-50); color: var(--ok); border-color: transparent; }
+.btn.ev-done:hover { background: var(--ok-50); filter: brightness(.97); }
 .cat-tile { cursor: pointer; text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 14px; font: inherit; color: inherit; transition: border-color .12s; }
 .cat-tile:hover { border-color: var(--brand); }
 .cat-tile.active { border-color: var(--brand); background: var(--brand-50); }

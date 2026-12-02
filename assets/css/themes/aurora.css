@@ -153,6 +153,10 @@ input:focus, select:focus, textarea:focus { outline: 2px solid rgba(11, 110, 120
 .cover { background: linear-gradient(120deg, #ffc3a6 0%, #ffe29a 45%, #9fe3da 100%); }
 .avatar.lg { background: var(--ink); }
 
+/* Events: registered state as a soft teal pill */
+.btn.ev-done { background: var(--brand-50); color: var(--accent); }
+.btn.ev-done:hover { background: var(--brand-50); }
+
 /* Jobs */
 .job-card { border-bottom-color: rgba(29, 42, 51, .08); }
 .job-card:hover { background: rgba(255, 255, 255, .5); }
@@ -459,16 +463,53 @@ button.user-chip { background: none; border: 0; padding: 4px 6px 4px 12px; borde
 button.user-chip:hover, button.user-chip[aria-expanded="true"], button.user-chip.active { background: rgba(255, 255, 255, .6); }
 .bell[aria-expanded="true"] { background: #fff; }
 
-/* ---------- site footer ---------- */
-.site-foot { margin-top: 48px; padding: 28px 30px 20px; border-radius: 28px; background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.sf-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); gap: 32px; }
-.sf-mark { font-size: 1.35rem; letter-spacing: 1.5px; color: var(--ink); }
-.sf-brand p { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); max-width: 300px; }
-.sf-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.sf-links b { display: block; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 10px; }
-.sf-links a { display: block; font-size: 13.5px; color: var(--ink-2); padding: 3px 0; }
+/* ---------- site footer ----------
+   A light, compact footer: brand + four link columns, then a slim bottom bar.
+   Uses each theme's own surface and text colours (themes can retune --sf-bg / --sf-edge). */
+.site-foot {
+  --sf-bg: rgba(255, 255, 255, .45);
+  --sf-edge: rgba(255, 255, 255, .8);
+  margin-top: 40px; padding: 26px 28px 16px; border-radius: 24px;
+  background: var(--sf-bg); border: 1px solid var(--sf-edge);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  color: var(--ink-3); font-size: 13px;
+}
+.site-foot .ii { flex: none; }
+
+.sf-main { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2.4fr); gap: 40px; padding-bottom: 20px; }
+.sf-mark { display: inline-block; font-size: 1.25rem; letter-spacing: 1.5px; color: var(--ink); }
+.sf-brand p { margin: 8px 0 0; max-width: 300px; font-size: 13px; line-height: 1.55; }
+.sf-meta { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; font-size: 12.5px; }
+.sf-meta li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; }
+.sf-meta svg { color: var(--accent); margin-top: 1px; }
+
+.sf-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.sf-h { margin: 0 0 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); }
+.sf-links a { position: relative; display: block; width: fit-content; padding: 3px 0; font-size: 13px; color: var(--ink-2); transition: color .2s ease; }
+.sf-links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: currentColor;
+  transform: scaleX(0); transform-origin: left; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
 .sf-links a:hover { color: var(--accent); }
-.sf-bottom { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(29, 42, 51, .08); font-size: 12.5px; color: var(--ink-3); }
+.sf-links a:hover::after { transform: scaleX(1); }
+
+.sf-bottom { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-top: 14px; border-top: 1px solid var(--line); font-size: 12px; }
+.sf-bottom p { margin: 0; line-height: 1.5; }
+.sf-bottom-actions { display: flex; gap: 4px; align-items: center; }
+.sf-text-btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 0; border-radius: 999px; background: none;
+  font: inherit; font-size: 12px; font-weight: 500; color: var(--ink-3); cursor: pointer; transition: background-color .2s ease, color .2s ease; }
+.sf-text-btn:hover { color: var(--ink); background: rgba(0, 0, 0, .04); }
+.sf-text-btn svg { transform: rotate(-90deg); transition: transform .2s cubic-bezier(.34, 1.5, .64, 1); }
+.sf-text-btn:hover svg { transform: rotate(-90deg) translateX(2px); }
+
+@media (max-width: 1180px) {
+  .sf-main { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+}
+@media (max-width: 860px) {
+  .site-foot { margin-top: 28px; padding: 20px 18px 12px; border-radius: 20px; }
+  .sf-links { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+  .sf-bottom { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .sf-bottom-actions { margin-left: -10px; }
+}
 
 /* ---------- icons replacing emoji ---------- */
 .meta-line { display: flex; flex-wrap: wrap; gap: 4px 16px; }
@@ -511,7 +552,6 @@ button.user-chip:hover, button.user-chip[aria-expanded="true"], button.user-chip
   .g-jobs { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 1080px) {
-  .sf-top { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
   .header-right { gap: 10px; }
@@ -519,8 +559,6 @@ button.user-chip:hover, button.user-chip[aria-expanded="true"], button.user-chip
   button.user-chip { padding: 0; }
   .hpop { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; }
   .hpop--menu { left: auto; width: min(290px, calc(100vw - 24px)); }
-  .sf-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .site-foot { padding: 22px 18px 16px; border-radius: 22px; margin-top: 32px; }
   /* bottom bar: every icon gets the same box so labels line up */
   .bottom-nav a svg { width: 28px; height: 28px; padding: 4px; border-radius: 999px; box-sizing: border-box; }
   .bottom-nav a.active svg { width: 28px; height: 28px; padding: 4px; }

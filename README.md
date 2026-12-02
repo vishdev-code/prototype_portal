@@ -56,6 +56,12 @@ The header follows the Iris prototype: logo on the left; notifications and the a
 menu on the right. The account menu holds profile links, Visit denizns.co.uk, the design
 switcher (`designMenu()` in `app.js`) and Reset demo data.
 
+The footer (`siteFooter()` in `app.js`, styles in the "site footer" block of `aurora.css`) is a
+light, compact card on every page: the brand with a short trust and support-hours line, four
+link columns (Explore, Tools, Services, Help — Tools and Services are generated from `TOOL_NAV`
+and `SERVICE_CATEGORIES`), and a slim bottom bar with the disclaimer, Reset demo data and Back
+to top. It uses each theme's own surface and text colours (`--sf-bg`, `--sf-edge`).
+
 ## How themes work
 
 - `app.js` renders the same markup for every design. Themes only restyle it.
