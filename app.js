@@ -21,6 +21,7 @@ function seedState() {
     credits: 0,
     freeChecksUsed: 0,
     sponsorChecks: [],
+    seenNotifs: [],
   };
 }
 
@@ -66,7 +67,9 @@ const todayISO = iso(TODAY);
 const daysUntil = s => Math.round((parseD(s) - parseD(todayISO)) / 86400000);
 const fmt = (s, opts = { day: 'numeric', month: 'short', year: 'numeric' }) => s ? parseD(s).toLocaleDateString('en-GB', opts) : '';
 const fmtMonth = s => s ? new Date(s + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : 'Present';
-const money = n => '£' + Math.round(n).toLocaleString('en-GB');
+const money = n => (Math.round(n) < 0 ? '−' : '') + '£' + Math.abs(Math.round(n)).toLocaleString('en-GB');
+// "2026-10-02 14:12" → "2 Oct 2026, 14:12"
+const fmtStamp = s => { const [d, t] = String(s).split(' '); return d ? `${fmt(d)}${t ? ', ' + t : ''}` : ''; };
 const uid = p => p + Math.random().toString(36).slice(2, 8);
 const initials = name => name.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -108,7 +111,7 @@ function openModal({ title, body, submitLabel = 'Save', onSubmit, hideCancel = f
   $('#modal-root').innerHTML = `
     <div class="modal-backdrop" data-action="modal-backdrop">
       <form class="modal" id="modal-form" novalidate>
-        <header><h2>${title}</h2><button type="button" class="icon-sm" data-action="close-modal" aria-label="Close">✕</button></header>
+        <header><h2>${title}</h2><button type="button" class="icon-sm" data-action="close-modal" aria-label="Close">${icon('x', 18)}</button></header>
         <div class="body">${body}</div>
         <footer>
           ${hideCancel ? '' : '<button type="button" class="btn ghost" data-action="close-modal">Cancel</button>'}
@@ -179,11 +182,11 @@ function profileStrength() {
 function notifications() {
   const out = [];
   state.applied.filter(a => a.status === 'Interview').forEach(a =>
-    out.push({ icon: '🗓️', text: `Interview stage: ${jobById(a.jobId).title} at ${jobById(a.jobId).company}`, go: 'jobs' }));
+    out.push({ key: 'int-' + a.jobId, kind: 'interview', text: `Interview stage: ${jobById(a.jobId).title} at ${jobById(a.jobId).company}`, go: 'jobs' }));
   calItems().filter(i => i.kind === 'expiry' && daysUntil(i.date) >= 0 && daysUntil(i.date) <= 60).forEach(i =>
-    out.push({ icon: '⏰', text: `${i.title} — ${relDays(daysUntil(i.date))}`, go: 'tools/calendar' }));
+    out.push({ key: 'exp-' + i.id + '-' + i.date, kind: 'expiry', text: `${i.title} — ${relDays(daysUntil(i.date))}`, go: 'tools/calendar' }));
   state.tickets.filter(t => t.status === 'Awaiting you').forEach(t =>
-    out.push({ icon: '💬', text: `Support replied on ${t.id}: “${t.subject}”`, go: 'support' }));
+    out.push({ key: 'tkt-' + t.id + '-' + t.thread.length, kind: 'ticket', text: `Support replied on ${t.id}: “${t.subject}”`, go: 'support' }));
   return out;
 }
 
@@ -225,7 +228,24 @@ const ICONS = {
   monitor: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  pound: '<path d="M18 7c0-5.33-8-5.33-8 0v13M6 13h8M6 20h12"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92Z"/>',
+  note: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  circle: '<circle cx="12" cy="12" r="10"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
 };
+// small inline icon that sits on the text baseline
+const ii = (name, size = 15) => icon(name, size, 'ii');
 
 // Design K — soft aurora tints for icons and covers
 const TINTS = ['peach', 'sun', 'teal', 'sky'];
@@ -257,15 +277,20 @@ try { sidebarCollapsed = localStorage.getItem('denizns-sidebar') === 'collapsed'
 function renderNav(route) {
   const p = state.profile;
   const item = (href, label, ico, active) =>
-    `<a class="nav-item ${active ? 'active' : ''}" href="#/${href}" title="${label}">${icon(ico)}<span>${label}</span></a>`;
+    `<a class="nav-item ${active ? 'active' : ''}" href="#/${href}" title="${label}" ${active ? 'aria-current="page"' : ''}>${icon(ico)}<span>${label}</span></a>`;
   $('#nav').innerHTML = `
     <div class="nav-group"><div class="nav-label">Main</div>
       ${NAV.map(([k, label, ico]) => item(k, label, ico, k === route)).join('')}</div>`;
-  $('#bottom-nav').innerHTML = NAV.map(([k, label, ico]) => `<a href="#/${k}" class="${k === route ? 'active' : ''}">${icon(ico, 20)}${label.split(' ')[0]}</a>`).join('');
+  $('#bottom-nav').innerHTML = NAV.map(([k, label, ico]) => `<a href="#/${k}" class="${k === route ? 'active' : ''}" ${k === route ? 'aria-current="page"' : ''}>${icon(ico, 20)}${label.split(' ')[0]}</a>`).join('');
   $('#visit-link').innerHTML = `${icon('globe', 20)}<span>Visit website</span>`;
-  const n = notifications().length;
-  $('#bell').innerHTML = icon('bell', 24) + (n ? `<span class="badge">${n}</span>` : '');
-  $('#user-chip').innerHTML = `<div><b>${esc(p.name)}</b><small>Free Member</small></div><span class="avatar">${initials(p.name)}</span>`;
+  const n = unseenNotifs().length;
+  $('#bell').innerHTML = icon('bell', 22) + (n ? `<span class="badge">${n}</span>` : '');
+  $('#bell').setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
+  $('#user-chip').innerHTML = `<div><b>${esc(p.name)}</b><small>Free Member</small></div><span class="avatar">${initials(p.name)}</span>${icon('chevronDown', 16, 'uc-caret')}`;
+  $('#user-chip').classList.toggle('active', route === 'profile');
+  $('#hsearch-icon').innerHTML = icon('search', 18);
+  $('#hsearch-open').innerHTML = icon('search', 20);
+  $('#hsearch-close').innerHTML = icon('x', 18);
   $('#collapse-btn').innerHTML = icon('chevronLeft', 16);
   $('#support-fab').innerHTML = `${icon('lifebuoy', 22)} Support`;
   $('#support-fab').classList.toggle('hidden', route === 'support');
@@ -331,7 +356,7 @@ function viewHome() {
         <p>${visaDays >= 0 ? `${visaDays} days remaining · expires ${fmt(p.visa.expiry)}` : 'Expired'} · <button class="btn link small" data-action="go-service" data-cat="Immigration">Talk to an adviser</button></p>
       </div>
       <div class="kd-prof glass">
-        <div class="t"><b>Complete your profile</b><small>${strength.missing.length ? `Next: ${strength.missing.slice(0, 2).join(' · ')}` : 'All-star profile! 🎉'}</small></div>
+        <div class="t"><b>Complete your profile</b><small>${strength.missing.length ? `Next: ${strength.missing.slice(0, 2).join(' · ')}` : 'All-star profile — nice work!'}</small></div>
         <div class="kd-pb"><div class="progress"><div style="width:${strength.pct}%"></div></div><b>${strength.pct}%</b></div>
         <a href="#/profile" class="btn sm">Complete profile</a>
       </div>
@@ -392,7 +417,6 @@ function viewHome() {
       </section>
     </div>
 
-    <p class="small muted kd-foot">Prototype with sample data · <button class="btn link small" data-action="reset">Reset demo data</button></p>
   </div>`;
 }
 
@@ -407,13 +431,13 @@ function viewProfile() {
       <div class="card flush">
         <div class="cover"></div>
         <div class="profile-top">
-          <button class="btn sm subtle edit-cover" data-action="edit-intro">✎ Edit intro</button>
+          <button class="btn sm subtle edit-cover" data-action="edit-intro">${ii('pencil', 14)} Edit intro</button>
           <div class="avatar lg">${initials(p.name)}</div>
           <h1 style="margin-top:12px;margin-bottom:2px">${esc(p.name)}</h1>
           <p style="font-size:1.02rem;margin-bottom:4px">${esc(p.headline)}</p>
-          <p class="muted small">📍 ${esc(p.location)} · 🌍 ${esc(p.nationality)} · ✉️ ${esc(p.email)} · 📞 ${esc(p.phone)}</p>
+          <p class="muted small meta-line"><span>${ii('pin')} ${esc(p.location)}</span><span>${ii('globe')} ${esc(p.nationality)}</span><span>${ii('mail')} ${esc(p.email)}</span><span>${ii('phone')} ${esc(p.phone)}</span></p>
           <div class="chips" style="margin:10px 0 14px">
-            <span class="chip brand">🛂 ${esc(p.visa.type)}</span>
+            <span class="chip brand">${ii('idcard', 14)} ${esc(p.visa.type)}</span>
             ${expiryChip(p.visa.expiry)}
           </div>
           ${state.openToWork ? `
@@ -424,13 +448,13 @@ function viewProfile() {
           <div class="chips" style="gap:8px">
             <button class="btn" data-action="toggle-open">${state.openToWork ? 'Pause job alerts' : 'Open to opportunities'}</button>
             <button class="btn ghost" data-action="add-section">+ Add section</button>
-            <button class="btn ghost" data-action="upload-cv">${p.cvUploaded ? '✓ CV uploaded' : 'Upload CV'}</button>
+            <button class="btn ghost" data-action="upload-cv">${p.cvUploaded ? `${ii('check')} CV uploaded` : 'Upload CV'}</button>
           </div>
         </div>
       </div>
 
       <div class="card">
-        <div class="card-head"><h2>About</h2><button class="icon-sm" data-action="edit-about" title="Edit">✎</button></div>
+        <div class="card-head"><h2>About</h2><button class="icon-sm" data-action="edit-about" title="Edit" aria-label="Edit about">${icon('pencil', 16)}</button></div>
         <p style="white-space:pre-line;margin:0">${esc(p.about) || '<span class="muted">Tell employers about yourself.</span>'}</p>
       </div>
 
@@ -441,20 +465,20 @@ function viewProfile() {
           ${x.desc ? `<p class="small" style="margin-top:6px">${esc(x.desc)}</p>` : ''}</div>`)}
 
       ${sectionCard('education', 'Education', p.education, x => `
-        <div class="org-logo">🎓</div>
+        <div class="org-logo">${icon('cap', 22)}</div>
         <div><b>${esc(x.school)}</b><div>${esc(x.degree)}</div><div class="small muted">${esc(x.from)} – ${esc(x.to)}</div></div>`)}
 
       ${sectionCard('certifications', 'Licences & certifications', p.certifications, x => `
-        <div class="org-logo">📜</div>
+        <div class="org-logo">${icon('award', 22)}</div>
         <div><b>${esc(x.name)}</b><div class="small">${esc(x.issuer)}</div>
           <div class="small muted" style="margin-bottom:4px">Issued ${fmtMonth(x.issued)}</div>${expiryChip(x.expiry)}</div>`)}
 
       <div class="card">
-        <div class="card-head"><h2>Skills</h2><button class="icon-sm" data-action="edit-list" data-key="skills" title="Edit">✎</button></div>
+        <div class="card-head"><h2>Skills</h2><button class="icon-sm" data-action="edit-list" data-key="skills" title="Edit" aria-label="Edit skills">${icon('pencil', 16)}</button></div>
         <div class="chips">${p.skills.map(s => `<span class="chip brand">${esc(s)}</span>`).join('')}</div>
       </div>
       <div class="card">
-        <div class="card-head"><h2>Languages</h2><button class="icon-sm" data-action="edit-list" data-key="languages" title="Edit">✎</button></div>
+        <div class="card-head"><h2>Languages</h2><button class="icon-sm" data-action="edit-list" data-key="languages" title="Edit" aria-label="Edit languages">${icon('pencil', 16)}</button></div>
         <div class="chips">${p.languages.map(s => `<span class="chip">${esc(s)}</span>`).join('')}</div>
       </div>
     </div>
@@ -489,12 +513,12 @@ function viewProfile() {
 function sectionCard(key, title, items, renderItem) {
   return `
   <div class="card">
-    <div class="card-head"><h2>${title}</h2><button class="icon-sm" data-action="edit-item" data-key="${key}" title="Add">＋</button></div>
+    <div class="card-head"><h2>${title}</h2><button class="icon-sm" data-action="edit-item" data-key="${key}" title="Add" aria-label="Add to ${title}">${icon('plus', 18)}</button></div>
     ${items.length ? items.map(x => `
       <div class="section-item">${renderItem(x)}
         <div class="actions">
-          <button class="icon-sm" data-action="edit-item" data-key="${key}" data-id="${x.id}" title="Edit">✎</button>
-          <button class="icon-sm" data-action="delete-item" data-key="${key}" data-id="${x.id}" title="Remove">🗑</button>
+          <button class="icon-sm" data-action="edit-item" data-key="${key}" data-id="${x.id}" title="Edit" aria-label="Edit">${icon('pencil', 16)}</button>
+          <button class="icon-sm" data-action="delete-item" data-key="${key}" data-id="${x.id}" title="Remove" aria-label="Remove">${icon('trash', 16)}</button>
         </div>
       </div>`).join('') : `<p class="muted small">Nothing added yet.</p>`}
   </div>`;
@@ -550,19 +574,19 @@ function jobCard(j) {
     <div style="flex:1;min-width:0">
       <h3>${esc(j.title)}</h3>
       <div>${esc(j.company)}</div>
-      <div class="job-meta"><span>📍 ${esc(j.location)}</span><span>💷 ${esc(j.salary)}</span><span>🕒 ${esc(j.type)}</span></div>
+      <div class="job-meta"><span>${ii('pin')} ${esc(j.location)}</span><span>${ii('pound')} ${esc(j.salary)}</span><span>${ii('clock')} ${esc(j.type)}</span></div>
       <div class="chips">
         ${state.sponsorChecks.includes(j.id) ? sponsorChip(j) : ''}
         ${applied ? '<span class="chip brand">Applied</span>' : ''}
         <span class="chip">${j.posted === 0 ? 'New today' : `${j.posted}d ago`}</span>
       </div>
     </div>
-    <button class="save-btn ${saved ? 'on' : ''}" data-action="toggle-save" data-id="${j.id}" title="${saved ? 'Unsave' : 'Save'}">${saved ? '★' : '☆'}</button>
+    <button class="save-btn ${saved ? 'on' : ''}" data-action="toggle-save" data-id="${j.id}" title="${saved ? 'Unsave' : 'Save'}" aria-label="${saved ? 'Remove from saved jobs' : 'Save job'}" aria-pressed="${saved}">${icon('star', 20, saved ? 'fill' : '')}</button>
   </div>`;
 }
 
 function jobDetail(j) {
-  if (!j) return `<div class="card empty"><div class="ico">💼</div>Select a job to see details</div>`;
+  if (!j) return `<div class="card empty"><div class="ico">${icon('briefcase', 28)}</div>Select a job to see details</div>`;
   const saved = state.saved.includes(j.id);
   const app = state.applied.find(a => a.jobId === j.id);
   const reasons = matchInfo(j);
@@ -573,11 +597,11 @@ function jobDetail(j) {
       <div><b>${esc(j.company)}</b><div class="small muted">${esc(j.sector)}</div></div>
     </div>
     <h2>${esc(j.title)}</h2>
-    <div class="job-meta"><span>📍 ${esc(j.location)}</span><span>💷 ${esc(j.salary)}</span><span>🕒 ${esc(j.type)}</span></div>
+    <div class="job-meta"><span>${ii('pin')} ${esc(j.location)}</span><span>${ii('pound')} ${esc(j.salary)}</span><span>${ii('clock')} ${esc(j.type)}</span></div>
     <div class="chips" style="margin-bottom:14px">${j.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>
     <div class="chips" style="gap:8px">
-      ${app ? `<span class="chip brand" style="padding:8px 14px">✓ Applied ${fmt(app.date)}</span>` : `<button class="btn accent" data-action="apply" data-id="${j.id}">Apply now</button>`}
-      <button class="btn ghost" data-action="toggle-save" data-id="${j.id}">${saved ? '★ Saved' : '☆ Save'}</button>
+      ${app ? `<span class="chip brand" style="padding:8px 14px">${ii('check')} Applied ${fmt(app.date)}</span>` : `<button class="btn accent" data-action="apply" data-id="${j.id}">Apply now</button>`}
+      <button class="btn ghost" data-action="toggle-save" data-id="${j.id}">${icon('star', 16, saved ? 'fill' : '')} ${saved ? 'Saved' : 'Save'}</button>
     </div>
     <hr class="divider">
     ${reasons.length ? `<h3>Why this matches you</h3><ul class="small" style="padding-left:18px;margin-top:0">${reasons.map(r => `<li>${r}</li>`).join('')}</ul>` : ''}
@@ -595,8 +619,8 @@ const CREDIT_PACKS = [
 ];
 
 const sponsorChip = j => j.sponsor
-  ? '<span class="chip ok">✓ Sponsorship available</span>'
-  : '<span class="chip bad">✕ No sponsorship</span>';
+  ? `<span class="chip ok">${ii('check', 13)} Sponsorship available</span>`
+  : `<span class="chip bad">${ii('x', 13)} No sponsorship</span>`;
 
 const FREE_CHECKS = 10;
 const freeLeft = () => Math.max(0, FREE_CHECKS - (state.freeChecksUsed || 0));
@@ -606,7 +630,7 @@ function checkerBar() {
   return `
   <div class="checker-bar">
     <div class="checker-ico">${icon('idcard', 22)}</div>
-    <div style="flex:1;min-width:0">
+    <div class="checker-text">
       <b>UK Visa Checker</b>
       <div class="small muted">Find out whether a role offers visa sponsorship · first ${FREE_CHECKS} checks free, then 1 credit per job</div>
     </div>
@@ -668,7 +692,7 @@ function appliedList() {
         <span class="chip ${a.status === 'Interview' || a.status === 'Offer' ? 'ok' : a.status === 'Withdrawn' ? 'bad' : 'brand'}">${a.status}</span>
       </div>
       ${a.status !== 'Withdrawn' ? `<div class="pipeline">${PIPE.map((s, i) => `<div class="${i <= step ? 'done' : ''}">${s}</div>`).join('')}</div>` : ''}
-      ${a.note ? `<p class="small" style="margin:8px 0 0;background:var(--bg);padding:8px 10px;border-radius:8px">📌 ${esc(a.note)}</p>` : ''}
+      ${a.note ? `<p class="small" style="margin:8px 0 0;background:var(--bg);padding:8px 10px;border-radius:8px">${ii('note', 14)} ${esc(a.note)}</p>` : ''}
       <div class="chips" style="margin-top:12px;gap:8px">
         <button class="btn sm subtle" data-action="open-job" data-id="${j.id}">View job</button>
         ${a.status !== 'Withdrawn' ? `<button class="btn sm ghost" data-action="withdraw" data-id="${j.id}">Withdraw</button>` : ''}
@@ -694,7 +718,7 @@ function viewJobs() {
     <input class="search" type="search" placeholder="Search job title, company or keyword" value="${esc(f.q)}" data-filter="q">
     ${opt('location', 'All locations')}${opt('sector', 'All sectors')}${opt('type', 'All job types')}
   </div>
-  <div class="grid g-main-side" style="grid-template-columns:minmax(0,1fr) minmax(0,420px)">
+  <div class="grid g-jobs">
     <div class="card flush" id="job-list"></div>
     <div id="job-detail"></div>
   </div>`}`;
@@ -704,7 +728,7 @@ function renderJobResults() {
   const list = filteredJobs();
   if (!list.some(j => j.id === ui.selectedJob)) ui.selectedJob = list[0]?.id ?? null;
   $('#job-list').innerHTML = list.length ? list.map(jobCard).join('') :
-    `<div class="empty"><div class="ico">🔍</div>${ui.jobsTab === 'saved' ? 'No saved jobs yet — tap ☆ on any job to save it.' : 'No jobs match your filters.'}</div>`;
+    `<div class="empty"><div class="ico">${icon('search', 28)}</div>${ui.jobsTab === 'saved' ? 'No saved jobs yet — tap the star on any job to save it.' : 'No jobs match your filters.'}</div>`;
   $('#job-detail').innerHTML = jobDetail(jobById(ui.selectedJob));
 }
 
@@ -836,9 +860,9 @@ function calendarHTML() {
 
 function agendaRow(i) {
   return `<div class="list-row">
-    ${i.kind === 'task' ? `<input type="checkbox" ${i.done ? 'checked' : ''} data-action="toggle-task" data-id="${i.id}">` : `<span class="chip ${i.kind === 'expiry' ? 'bad' : 'event'}" style="padding:2px 6px">${i.kind === 'expiry' ? '⏰' : '📅'}</span>`}
+    ${i.kind === 'task' ? `<input type="checkbox" ${i.done ? 'checked' : ''} data-action="toggle-task" data-id="${i.id}">` : `<span class="chip ${i.kind === 'expiry' ? 'bad' : 'event'}" style="padding:4px 6px">${icon(i.kind === 'expiry' ? 'clock' : 'calendar', 14)}</span>`}
     <div style="flex:1;min-width:0;${i.done ? 'text-decoration:line-through;opacity:.6' : ''}"><div class="small"><b>${esc(i.title)}</b></div><div class="small muted">${fmt(i.date)}${i.derived ? ' · auto-added' : ''}</div></div>
-    ${i.derived ? '' : `<button class="icon-sm" data-action="del-task" data-id="${i.id}" title="Remove">🗑</button>`}
+    ${i.derived ? '' : `<button class="icon-sm" data-action="del-task" data-id="${i.id}" title="Remove" aria-label="Remove">${icon('trash', 16)}</button>`}
   </div>`;
 }
 
@@ -948,9 +972,9 @@ function visaResultHTML() {
 
 function viewVisa() {
   const v = ui.visa;
-  const radio = (k, opts) => `<div class="chips">${opts.map(([val, label]) => `<label class="chip ${v[k] === val ? 'brand' : ''}" style="cursor:pointer"><input type="radio" name="visa-${k}" value="${val}" data-visa="${k}" ${v[k] === val ? 'checked' : ''} style="display:none">${label}</label>`).join('')}</div>`;
+  const radio = (k, opts) => `<div class="chips opts" role="radiogroup">${opts.map(([val, label]) => `<label class="chip opt ${v[k] === val ? 'on' : ''}"><input class="sr-only" type="radio" name="visa-${k}" value="${val}" data-visa="${k}" ${v[k] === val ? 'checked' : ''}>${v[k] === val ? ii('check', 13) : ''}${label}</label>`).join('')}</div>`;
   return `
-  <div class="card-head"><h2>Answer a few questions</h2><span class="chip">Indicative only</span></div>
+  <div class="card-head"><h2>Answer a few questions</h2><span class="chip nowrap">Indicative only</span></div>
   <div class="grid g-2">
     <div class="stack" style="font-size:.9rem">
       <div><b>Where are you now?</b>${radio('where', [['in', 'In the UK'], ['out', 'Outside the UK']])}</div>
@@ -993,7 +1017,7 @@ function viewILR() {
         ['Pass the Life in the UK test', state.courses.k2 === 100],
         ['English language at B1 or above', true],
         ['Still employed by a sponsor at the required salary', true],
-      ].map(([t, ok]) => `<div class="list-row"><span>${ok ? '✅' : '⬜'}</span><span class="small">${t}</span></div>`).join('')}
+      ].map(([t, ok]) => `<div class="list-row"><span class="tick ${ok ? 'on' : ''}">${icon(ok ? 'checkCircle' : 'circle', 20)}</span><span class="small">${t}<span class="sr-only">${ok ? ' (done)' : ' (to do)'}</span></span></div>`).join('')}
       <p class="notice" style="margin-top:10px">The government has proposed extending the standard qualifying period for settlement. Check the latest rules with an adviser before planning around a date.</p>
     </div>
   </div>`;
@@ -1016,13 +1040,13 @@ function viewQuiz() {
   <div class="grid g-2">
     ${QUIZ.map((x, i) => `<div><b class="small">${i + 1}. ${x.q}</b><div class="chips" style="margin-top:6px">
       ${x.o.map((o, j) => {
-        let cls = ui.quiz[i] === j ? 'brand' : '';
+        let cls = ui.quiz[i] === j ? 'on' : '';
         if (ui.quizChecked && j === x.a) cls = 'ok';
         else if (ui.quizChecked && ui.quiz[i] === j) cls = 'bad';
-        return `<button type="button" class="chip ${cls}" style="cursor:pointer" data-action="quiz" data-q="${i}" data-o="${j}">${o}</button>`;
+        return `<button type="button" class="chip opt ${cls}" aria-pressed="${ui.quiz[i] === j}" data-action="quiz" data-q="${i}" data-o="${j}">${cls === 'ok' ? ii('check', 13) : cls === 'bad' ? ii('x', 13) : cls === 'on' ? ii('check', 13) : ''}${o}</button>`;
       }).join('')}</div></div>`).join('')}
   </div>
-  <div style="margin-top:16px;display:flex;gap:8px">
+  <div class="btn-row">
     <button class="btn" data-action="quiz-check">Check answers</button>
     <button class="btn ghost" data-action="quiz-reset">Reset</button>
     <button class="btn ghost" data-action="course" data-id="k2">Continue full course →</button>
@@ -1047,7 +1071,7 @@ function filteredEvents() {
 
 function eventCards() {
   const list = filteredEvents();
-  if (!list.length) return `<div class="card empty" style="grid-column:1/-1"><div class="ico">📅</div>${ui.eventsTab === 'mine' ? "You haven't registered for any events yet." : 'No events match your filters.'}</div>`;
+  if (!list.length) return `<div class="card empty" style="grid-column:1/-1"><div class="ico">${icon('calendar', 28)}</div>${ui.eventsTab === 'mine' ? "You haven't registered for any events yet." : 'No events match your filters.'}</div>`;
   return list.map(e => {
     const reg = state.registered.includes(e.id);
     return `<div class="card event-card">
@@ -1056,11 +1080,11 @@ function eventCards() {
         <div class="date-badge"><small>${fmt(e.date, { month: 'short' })}</small><b>${parseD(e.date).getDate()}</b></div>
         <div><b>${esc(e.title)}</b><div class="small muted">${esc(e.host)}</div></div>
       </div>
-      <div class="job-meta" style="margin-top:0"><span>🕒 ${fmt(e.date, { weekday: 'short' })} ${esc(e.time)}</span><span>${e.format === 'Online' ? '💻 Online' : '📍 ' + esc(e.city)}</span></div>
+      <div class="job-meta" style="margin-top:0"><span>${ii('clock')} ${fmt(e.date, { weekday: 'short' })} ${esc(e.time)}</span><span>${e.format === 'Online' ? ii('monitor') + ' Online' : ii('pin') + ' ' + esc(e.city)}</span></div>
       <p class="small">${esc(e.desc)}</p>
       <div class="foot">
         <div class="chips"><span class="chip">${e.type}</span><span class="chip ${e.price === 'Free' ? 'ok' : ''}">${e.price}</span></div>
-        <button class="btn sm ${reg ? 'ghost' : ''}" data-action="register-event" data-id="${e.id}">${reg ? '✓ Registered' : 'Register'}</button>
+        <button class="btn sm ${reg ? 'ghost' : ''}" data-action="register-event" data-id="${e.id}">${reg ? `${ii('check')} Registered` : 'Register'}</button>
       </div>
     </div>`;
   }).join('');
@@ -1159,7 +1183,7 @@ function viewServices() {
               <div class="kd-pb"><div class="progress"><div style="width:${pr}%"></div></div><b>${pr}%</b></div></div>
             <button class="btn sm ${pr ? '' : 'ghost'}" data-action="course" data-id="${c.id}">${pr ? 'Continue' : 'Start'}</button>
           </div>`;
-        }).join('') || '<p class="muted small">You have completed every course. 🎉</p>'}
+        }).join('') || '<p class="muted small">You have completed every course — well done!</p>'}
       </div>
     </section>
 
@@ -1193,10 +1217,10 @@ function viewServices() {
       ${list.map(p => `<div class="card provider">
         <div style="display:flex;gap:12px;margin-bottom:8px"><div class="org-logo">${initials(p.name)}</div>
           <div><b>${esc(p.name)}</b><div class="small"><span class="stars">★ ${p.rating}</span> <span class="muted">(${p.reviews} reviews)</span></div></div></div>
-        <div class="chips" style="margin-bottom:8px"><span class="chip brand">${p.cat}</span><span class="chip ok">✓ ${esc(p.regulated)}</span></div>
+        <div class="chips" style="margin-bottom:8px"><span class="chip brand">${p.cat}</span><span class="chip ok">${ii('shield', 13)} ${esc(p.regulated)}</span></div>
         <p class="small" style="margin-bottom:6px">${esc(p.desc)}</p>
-        <p class="small muted" style="margin:0">📍 ${esc(p.area)}</p>
-        <div class="foot"><span class="chip accent">🎁 ${esc(p.offer)}</span><button class="btn sm" data-action="enquire" data-id="${p.id}">Request callback</button></div>
+        <p class="small muted" style="margin:0">${ii('pin')} ${esc(p.area)}</p>
+        <div class="foot"><span class="chip accent">${ii('gift', 13)} ${esc(p.offer)}</span><button class="btn sm" data-action="enquire" data-id="${p.id}">Request callback</button></div>
       </div>`).join('') || '<div class="card empty" style="grid-column:1/-1">No providers found.</div>'}
     </div>
     <aside class="stack">${enquiriesCard()}${concernCard}</aside>
@@ -1227,7 +1251,7 @@ function viewSupport() {
         ${statusChip(t.status)}
       </div>
       <hr class="divider">
-      <div>${t.thread.map(m => `<div class="msg ${m.from === 'me' ? 'me' : 'them'}"><div class="who">${m.from === 'me' ? 'You' : esc(m.from)} · ${esc(m.at)}</div>${esc(m.text)}</div>`).join('')}</div>
+      <div>${t.thread.map(m => `<div class="msg ${m.from === 'me' ? 'me' : 'them'}"><div class="who">${m.from === 'me' ? 'You' : esc(m.from)} · ${fmtStamp(m.at)}</div>${esc(m.text)}</div>`).join('')}</div>
       ${t.status !== 'Resolved' ? `
       <form id="reply-form" style="margin-top:14px">
         <textarea name="text" placeholder="Write a reply…" style="min-height:70px"></textarea>
@@ -1241,9 +1265,9 @@ function viewSupport() {
   <div class="grid g-main-side" style="margin-top:18px">
     <div class="card"><h2>Frequently asked questions</h2>${FAQS.map(f => `<details class="faq"><summary>${f.q}</summary><p>${f.a}</p></details>`).join('')}</div>
     <div class="card"><h3>Other ways to reach us</h3>
-      <div class="list-row"><span>🕘</span><span class="small">Mon–Fri, 9am–6pm (UK time)</span></div>
-      <div class="list-row"><span>⏱️</span><span class="small">Replies within 1 working day · Urgent within 4 hours</span></div>
-      <div class="list-row"><span>🌐</span><span class="small">Support available in English, Hindi, Urdu, Malayalam, Tagalog & Arabic</span></div>
+      <div class="list-row"><span class="row-ic">${icon('clock', 18)}</span><span class="small">Mon–Fri, 9am–6pm (UK time)</span></div>
+      <div class="list-row"><span class="row-ic">${icon('mail', 18)}</span><span class="small">Replies within 1 working day · Urgent within 4 hours</span></div>
+      <div class="list-row"><span class="row-ic">${icon('globe', 18)}</span><span class="small">Support available in English, Hindi, Urdu, Malayalam, Tagalog & Arabic</span></div>
     </div>
   </div>`;
 }
@@ -1253,6 +1277,110 @@ function viewSupport() {
 const VIEWS = { home: viewHome, profile: viewProfile, jobs: viewJobs, tools: viewTools, events: viewEvents, services: viewServices, support: viewSupport };
 let currentRoute = null;
 let currentHash = null;
+let hasRendered = false;
+
+const PAGE_TITLES = { home: 'Home', profile: 'My profile', jobs: 'Jobs', tools: 'Tools', events: 'Events', services: 'Services & Skills', support: 'Support' };
+function pageTitle(route, sel) {
+  if (route === 'tools' && ui.tool) return `${TOOLS.find(t => t.key === ui.tool).title} · Tools`;
+  if (route === 'services' && ui.serviceCat) return `${sel === 'Skills' ? 'Skills courses' : sel === 'All' ? 'All services' : sel} · Services & Skills`;
+  return PAGE_TITLES[route];
+}
+
+function siteFooter() {
+  return `
+  <footer class="site-foot">
+    <div class="sf-top">
+      <div class="sf-brand">
+        <span class="sf-mark"><span class="wm-d">D</span>ENIZNS</span>
+        <p>Your one place for UK jobs, career tools, events and trusted services.</p>
+      </div>
+      <nav class="sf-links" aria-label="Footer">
+        <div><b>Portal</b><a href="#/jobs">Jobs</a><a href="#/tools">Tools</a><a href="#/events">Events</a><a href="#/services">Services &amp; Skills</a></div>
+        <div><b>Help</b><a href="#/support">Support &amp; FAQs</a><a href="#/support" data-action="new-ticket">Raise a ticket</a><a href="#/profile">My profile</a></div>
+        <div><b>Denizns</b><a href="https://denizns.co.uk" target="_blank" rel="noopener">denizns.co.uk ${ii('arrowRight', 13)}</a></div>
+      </nav>
+    </div>
+    <div class="sf-bottom">
+      <span>© ${new Date().getFullYear()} Denizns · Prototype with sample data</span>
+      <button class="btn link small" data-action="reset">Reset demo data</button>
+    </div>
+  </footer>`;
+}
+
+// ---------------------------------------------------------------- header: popovers, notifications, search
+function unseenNotifs() { const seen = new Set(state.seenNotifs || []); return notifications().filter(n => !seen.has(n.key)); }
+function renderNavBadge() {
+  const n = unseenNotifs().length;
+  $('#bell').innerHTML = icon('bell', 22) + (n ? `<span class="badge">${n}</span>` : '');
+  $('#bell').setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
+}
+function openPop(id, btnId) {
+  $('#' + id).hidden = false;
+  $('#' + btnId).setAttribute('aria-expanded', 'true');
+  $('#' + id).querySelector('a, button')?.focus({ preventScroll: true });
+}
+function closePops(returnFocus) {
+  [['notif-pop', 'bell'], ['user-pop', 'user-chip']].forEach(([id, btn]) => {
+    const pop = $('#' + id);
+    if (!pop || pop.hidden) return;
+    pop.hidden = true;
+    $('#' + btn).setAttribute('aria-expanded', 'false');
+    if (returnFocus) $('#' + btn).focus();
+  });
+}
+
+let searchResults = [];
+let searchActive = 0;
+function searchIndex() {
+  const toolIcon = k => (TOOL_NAV.find(n => n[0] === k) || [])[2] || 'wrench';
+  return [
+    ...NAV.map(([k, l, ic]) => ({ g: 'Pages', t: l, s: 'Page', ic, go: () => go(k) })),
+    { g: 'Pages', t: 'My profile', s: 'Page', ic: 'user', go: () => go('profile') },
+    ...TOOLS.map(t => ({ g: 'Tools', t: t.title, s: t.desc, ic: toolIcon(t.key), go: () => go('tools', t.key) })),
+    ...JOBS.map(j => ({ g: 'Jobs', t: j.title, s: `${j.company} · ${j.location}`, ic: 'briefcase', go: () => actions['open-job']({ id: j.id }) })),
+    ...EVENTS.map(e => ({ g: 'Events', t: e.title, s: `${fmt(e.date)} · ${e.city}`, ic: 'ticket', go: () => { ui.eventsTab = 'all'; ui.eventFilters = { q: e.title, city: '', type: '', format: '' }; go('events'); } })),
+    ...SERVICE_CATEGORIES.map(c => ({ g: 'Services', t: c.key, s: c.blurb, ic: SERVICE_ICONS[c.key] || 'box', go: () => { ui.serviceQ = ''; go('services', c.key); } })),
+    ...PROVIDERS.map(p => ({ g: 'Services', t: p.name, s: `${p.cat} provider`, ic: SERVICE_ICONS[p.cat] || 'box', go: () => { ui.serviceQ = p.name; go('services', p.cat); } })),
+    ...COURSES.map(c => ({ g: 'Skills courses', t: c.title, s: `${c.provider} · ${c.hours}h`, ic: 'cap', go: () => { ui.courseTag = c.tag; go('services', 'Skills'); } })),
+  ];
+}
+function runSearch(q) {
+  const box = $('#hsearch-results'), input = $('#hsearch-input');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) { box.hidden = true; input.setAttribute('aria-expanded', 'false'); searchResults = []; return; }
+  const per = {};
+  searchResults = searchIndex().filter(r => words.every(w => (r.t + ' ' + r.s).toLowerCase().includes(w)))
+    .filter(r => (per[r.g] = (per[r.g] || 0) + 1) <= 4).slice(0, 14);
+  searchActive = 0;
+  const groups = [...new Set(searchResults.map(r => r.g))];
+  box.innerHTML = searchResults.length ? groups.map(g => `<div class="hs-group"><p>${g}</p>${searchResults.map((r, i) => r.g !== g ? '' :
+    `<button type="button" class="hs-item ${i === searchActive ? 'on' : ''}" role="option" id="hs-opt-${i}" aria-selected="${i === searchActive}" data-action="search-go" data-i="${i}">${icon(r.ic, 18)}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span></button>`).join('')}</div>`).join('')
+    : `<div class="hs-empty">No results for “${esc(q)}”. Try a job title, town, event or service.</div>`;
+  box.hidden = false;
+  input.setAttribute('aria-expanded', 'true');
+  input.setAttribute('aria-activedescendant', searchResults.length ? 'hs-opt-0' : '');
+}
+function moveSearch(d) {
+  if (!searchResults.length) return;
+  searchActive = (searchActive + d + searchResults.length) % searchResults.length;
+  document.querySelectorAll('.hs-item').forEach(el => { const on = +el.dataset.i === searchActive; el.classList.toggle('on', on); el.setAttribute('aria-selected', on); if (on) el.scrollIntoView({ block: 'nearest' }); });
+  $('#hsearch-input').setAttribute('aria-activedescendant', 'hs-opt-' + searchActive);
+}
+function closeSearch(clear) {
+  const box = $('#hsearch-results');
+  if (box) box.hidden = true;
+  $('#hsearch-input')?.setAttribute('aria-expanded', 'false');
+  if (clear) $('#hsearch-input').value = '';
+  if (clear || !$('#hsearch-input').value) document.querySelector('.app-header').classList.remove('searching');
+}
+$('#hsearch-input').addEventListener('input', e => runSearch(e.target.value));
+$('#hsearch-input').addEventListener('focus', e => { if (e.target.value) runSearch(e.target.value); });
+$('#hsearch-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); if (searchResults[searchActive]) actions['search-go']({ i: searchActive }); }
+  else if (e.key === 'ArrowDown') { e.preventDefault(); moveSearch(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveSearch(-1); }
+});
+$('#hsearch').addEventListener('submit', e => { e.preventDefault(); if (searchResults[searchActive]) actions['search-go']({ i: searchActive }); });
 
 // Routes: #/page or #/page/sub — e.g. #/tools/calendar, #/services/Mortgage
 function render() {
@@ -1265,10 +1393,17 @@ function render() {
   const changed = location.hash !== currentHash;
   currentHash = location.hash;
   currentRoute = route;
-  $('#app').innerHTML = VIEWS[route]();
+  closePops();
+  $('#app').innerHTML = VIEWS[route]() + siteFooter();
   if (route === 'jobs' && ui.jobsTab !== 'applied') renderJobResults();
   renderNav(route);
-  if (changed) window.scrollTo(0, 0);
+  document.title = `${pageTitle(route, sel)} · Denizns`;
+  if (changed) {
+    closeSearch(true); // leaving a page clears the header search
+    window.scrollTo(0, 0);
+    if (hasRendered) $('#app').focus({ preventScroll: true }); // move keyboard / screen-reader focus to the new page
+  }
+  hasRendered = true;
 }
 
 function go(route, sub) {
@@ -1286,10 +1421,13 @@ const actions = {
   'modal-backdrop': (d, el, e) => { if (e.target === el) closeModal(); },
 
   reset() {
-    try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
-    state = seedState();
-    toast('Demo data reset');
-    render();
+    closePops();
+    askConfirm('Reset demo data?', 'This clears your saved jobs, applications, tasks and other changes, and restores the sample data.', 'Reset', () => {
+      try { localStorage.removeItem(STORE_KEY); } catch (e) { /* ignore */ }
+      state = seedState();
+      toast('Demo data reset');
+      render();
+    });
   },
 
   // --- profile
@@ -1347,10 +1485,10 @@ const actions = {
   'add-section'() {
     openModal({
       title: 'Add to profile',
-      body: `<div class="stack">${[['experience', '💼 Work experience'], ['education', '🎓 Education'], ['certifications', '📜 Licence or certification']].map(([k, l]) =>
-        `<button type="button" class="cat-tile" style="width:100%" data-action="edit-item" data-key="${k}"><b>${l}</b></button>`).join('')}
-        <button type="button" class="cat-tile" style="width:100%" data-action="edit-list" data-key="skills"><b>🛠 Skills</b></button>
-        <button type="button" class="cat-tile" style="width:100%" data-action="edit-list" data-key="languages"><b>🗣 Languages</b></button></div>`,
+      body: `<div class="stack">${[['experience', 'briefcase', 'Work experience'], ['education', 'cap', 'Education'], ['certifications', 'award', 'Licence or certification']].map(([k, ic, l]) =>
+        `<button type="button" class="cat-tile pick-row" data-action="edit-item" data-key="${k}">${icon(ic, 20)}<b>${l}</b></button>`).join('')}
+        <button type="button" class="cat-tile pick-row" data-action="edit-list" data-key="skills">${icon('wrench', 20)}<b>Skills</b></button>
+        <button type="button" class="cat-tile pick-row" data-action="edit-list" data-key="languages">${icon('globe', 20)}<b>Languages</b></button></div>`,
     });
   },
   'upload-cv'() {
@@ -1485,7 +1623,7 @@ const actions = {
     const c = COURSES.find(x => x.id === id);
     state.courses[id] = Math.min(100, (state.courses[id] || 0) + 20);
     save(); render();
-    toast(state.courses[id] === 100 ? `🎉 Completed “${c.title}”` : `Progress saved — ${state.courses[id]}%`);
+    toast(state.courses[id] === 100 ? `Completed “${c.title}”` : `Progress saved — ${state.courses[id]}%`);
   },
   quiz({ q, o }) { if (ui.quizChecked) return; ui.quiz[q] = +o; $('#tool-panel').innerHTML = toolPanel(); },
   'quiz-check'() { ui.quizChecked = true; $('#tool-panel').innerHTML = toolPanel(); },
@@ -1586,13 +1724,44 @@ const actions = {
   'go-support'() { go('support'); },
 
   // --- notifications
-  notifications() {
+  'toggle-notifs'() {
+    if (!$('#notif-pop').hidden) return closePops();
+    closePops();
     const list = notifications();
-    openModal({
-      title: 'Notifications', hideCancel: true,
-      body: list.length ? list.map(n => `<a class="list-row" href="#/${n.go}" data-action="close-modal" style="color:inherit"><span style="font-size:1.2rem">${n.icon}</span><span class="small">${esc(n.text)}</span></a>`).join('') : '<p class="muted">You are all caught up.</p>',
-    });
+    const fresh = new Set(unseenNotifs().map(n => n.key));
+    const look = { interview: ['calendar', 'teal', 'Applications'], expiry: ['clock', 'peach', 'Reminder'], ticket: ['mail', 'sky', 'Support'] };
+    $('#notif-pop').innerHTML = `
+      <div class="hpop-head"><b>Notifications</b><span class="small muted">${list.length ? `${list.length} item${list.length === 1 ? '' : 's'}` : ''}</span></div>
+      <div class="hpop-body">${list.length ? list.map(n => {
+        const [ic, tint, label] = look[n.kind];
+        return `<a class="np-item ${fresh.has(n.key) ? 'new' : ''}" href="#/${n.go}">${tintIcon(ic, tint, 18)}<span><span class="np-text">${esc(n.text)}</span><small>${label}${fresh.has(n.key) ? ' · New' : ''}</small></span></a>`;
+      }).join('') : `<div class="empty small">${icon('inbox', 28)}<p>You're all caught up.</p></div>`}</div>
+      <a class="hpop-foot" href="#/tools/calendar">Open my calendar ${icon('arrowRight', 14)}</a>`;
+    openPop('notif-pop', 'bell');
+    state.seenNotifs = [...new Set([...(state.seenNotifs || []), ...list.map(n => n.key)])];
+    save();
+    renderNavBadge();
   },
+  'toggle-user'() {
+    if (!$('#user-pop').hidden) return closePops();
+    closePops();
+    const p = state.profile;
+    $('#user-pop').innerHTML = `
+      <div class="um-head"><span class="avatar">${initials(p.name)}</span><div><b>${esc(p.name)}</b><small>${esc(p.email)}</small></div></div>
+      <div class="um-list" role="menu">
+        <a role="menuitem" href="#/profile">${icon('user', 18)} My profile</a>
+        <a role="menuitem" href="#/jobs" data-action="jobs-tab" data-tab="saved">${icon('star', 18)} Saved jobs</a>
+        <a role="menuitem" href="#/jobs" data-action="jobs-tab" data-tab="applied">${icon('send', 18)} My applications</a>
+        <a role="menuitem" href="#/support">${icon('lifebuoy', 18)} Help &amp; support</a>
+        <a role="menuitem" href="https://denizns.co.uk" target="_blank" rel="noopener">${icon('globe', 18)} Visit denizns.co.uk</a>
+        <hr>
+        <button type="button" role="menuitem" data-action="reset">${icon('rotate', 18)} Reset demo data</button>
+      </div>`;
+    openPop('user-pop', 'user-chip');
+  },
+  'open-search'() { document.querySelector('.app-header').classList.add('searching'); $('#hsearch-input').focus(); },
+  'close-search'() { closeSearch(true); },
+  'search-go'({ i }) { const r = searchResults[+i]; closeSearch(true); if (r) r.go(); },
 };
 
 // ---- delegated events
@@ -1604,7 +1773,11 @@ document.addEventListener('click', e => {
   if (el.tagName === 'A' && el.dataset.action !== 'close-modal') e.preventDefault();
   fn(el.dataset, el, e);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closePops(true); closeSearch(); } });
+document.addEventListener('click', e => {
+  if (!e.target.closest('.hpop-wrap')) closePops();
+  if (!e.target.closest('#hsearch') && !e.target.closest('#hsearch-open')) closeSearch();
+});
 
 document.addEventListener('input', e => {
   const t = e.target;

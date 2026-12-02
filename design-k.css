@@ -396,3 +396,157 @@ details.faq { border-bottom-color: rgba(29, 42, 51, .08); }
   .sx-mini { grid-template-columns: 40px minmax(0, 1fr); }
   .sx-mini .btn { grid-column: 1 / -1; }
 }
+
+/* =====================================================================
+   UX FIXES & REAL-WEBSITE DETAILS
+   header search · dropdowns · footer · icons · layout bug fixes
+   ===================================================================== */
+
+/* ---------- accessibility helpers ---------- */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.skip-link { position: fixed; left: 16px; top: -60px; z-index: 100; padding: 10px 16px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 500; transition: top .15s; }
+.skip-link:focus { top: 12px; }
+main:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ii { display: inline-block; vertical-align: -2px; flex: none; }
+svg.fill { fill: currentColor; }
+.nowrap { white-space: nowrap; }
+
+/* ---------- consistent page headings ---------- */
+.page-head h1 { font-size: clamp(26px, 2.4vw, 32px); letter-spacing: -.02em; margin-bottom: 4px; }
+.page-head p { color: var(--ink-3); }
+
+/* ---------- header search ---------- */
+.hsearch { position: relative; flex: 1; max-width: 480px; margin: 0 32px; display: flex; align-items: center; }
+.hs-icon { position: absolute; left: 16px; display: grid; color: var(--ink-3); pointer-events: none; }
+.hsearch input[type=search] { height: 44px; padding: 0 18px 0 46px; border-radius: 999px; background: rgba(255, 255, 255, .7); border: 1px solid rgba(255, 255, 255, .95); font-size: 14px; }
+.hsearch input[type=search]:focus { background: #fff; border-color: var(--accent); outline: 3px solid rgba(11, 110, 120, .15); }
+.hs-close, .hdr-iconbtn { display: none; }
+.hsearch-results { position: absolute; left: 0; right: 0; top: calc(100% + 10px); max-height: min(70vh, 520px); overflow-y: auto; padding: 8px; border-radius: 22px; z-index: 70;
+  background: rgba(255, 255, 255, .96); border: 1px solid #fff; box-shadow: 0 30px 60px -24px rgba(29, 42, 51, .45); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.hs-group + .hs-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(29, 42, 51, .07); }
+.hs-group > p { margin: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.hs-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 10px; border: 0; border-radius: 14px; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.hs-item svg { color: var(--accent); flex: none; }
+.hs-item span { min-width: 0; }
+.hs-item b { display: block; font-size: 13.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-item small { display: block; font-size: 12px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-item.on, .hs-item:hover { background: rgba(222, 243, 242, .8); }
+.hs-empty { padding: 18px 14px; font-size: 13px; color: var(--ink-3); }
+
+/* ---------- header dropdowns (notifications, account) ---------- */
+.header-right { gap: 18px; }
+.hpop-wrap { position: relative; }
+.hpop { position: absolute; right: 0; top: calc(100% + 12px); width: 380px; z-index: 70; border-radius: 22px; overflow: hidden;
+  background: rgba(255, 255, 255, .96); border: 1px solid #fff; box-shadow: 0 30px 60px -24px rgba(29, 42, 51, .45); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  animation: popIn .16s ease; }
+@keyframes popIn { from { opacity: 0; transform: translateY(-6px); } }
+.hpop-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 10px; }
+.hpop-head b { font-size: 15px; }
+.hpop-body { max-height: 360px; overflow-y: auto; padding: 0 8px 8px; }
+.np-item { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border-radius: 14px; color: var(--ink); position: relative; }
+.np-item:hover { background: rgba(29, 42, 51, .04); }
+.np-item .sx-ic { width: 40px; height: 40px; border-radius: 13px; }
+.np-text { display: block; font-size: 13px; line-height: 1.4; }
+.np-item small { font-size: 11.5px; color: var(--ink-3); }
+.np-item.new .np-text { font-weight: 500; }
+.np-item.new::after { content: ''; position: absolute; right: 12px; top: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--coral); }
+.hpop .empty { padding: 26px 10px; display: grid; justify-items: center; gap: 6px; }
+.hpop-foot { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 12px; border-top: 1px solid rgba(29, 42, 51, .07); font-size: 13px; font-weight: 500; }
+.hpop-foot:hover { background: rgba(29, 42, 51, .03); }
+.hpop--menu { width: 270px; }
+.um-head { display: flex; gap: 12px; align-items: center; padding: 16px; border-bottom: 1px solid rgba(29, 42, 51, .07); }
+.um-head .avatar { width: 42px; height: 42px; border-radius: 999px; background: var(--brand-50); color: var(--accent); }
+.um-head b { display: block; font-size: 14px; }
+.um-head small { display: block; font-size: 12px; color: var(--ink-3); overflow-wrap: anywhere; }
+.um-list { padding: 6px; display: flex; flex-direction: column; }
+.um-list a, .um-list button { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; color: var(--ink); background: none; border: 0; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.um-list a svg, .um-list button svg { color: var(--ink-3); }
+.um-list a:hover, .um-list button:hover, .um-list a:focus-visible, .um-list button:focus-visible { background: rgba(29, 42, 51, .05); }
+.um-list hr { border: 0; border-top: 1px solid rgba(29, 42, 51, .07); margin: 6px 4px; }
+
+/* account button (was a plain link) */
+button.user-chip { background: none; border: 0; padding: 4px 6px 4px 12px; border-radius: 999px; font: inherit; cursor: pointer; transition: background .15s; }
+button.user-chip:hover, button.user-chip[aria-expanded="true"], button.user-chip.active { background: rgba(255, 255, 255, .6); }
+.uc-caret { color: var(--ink-3); margin-left: -6px; transition: transform .15s; }
+button.user-chip[aria-expanded="true"] .uc-caret { transform: rotate(180deg); }
+.bell[aria-expanded="true"] { background: #fff; }
+
+/* ---------- site footer ---------- */
+.site-foot { margin-top: 48px; padding: 28px 30px 20px; border-radius: 28px; background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .8); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.sf-top { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr); gap: 32px; }
+.sf-mark { font-size: 1.35rem; letter-spacing: 1.5px; color: var(--ink); }
+.sf-brand p { margin: 10px 0 0; font-size: 13px; color: var(--ink-3); max-width: 300px; }
+.sf-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.sf-links b { display: block; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 10px; }
+.sf-links a { display: block; font-size: 13.5px; color: var(--ink-2); padding: 3px 0; }
+.sf-links a:hover { color: var(--accent); }
+.sf-bottom { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; padding-top: 16px; border-top: 1px solid rgba(29, 42, 51, .08); font-size: 12.5px; color: var(--ink-3); }
+
+/* ---------- icons replacing emoji ---------- */
+.meta-line { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.meta-line span { display: inline-flex; align-items: center; gap: 5px; }
+.job-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.job-meta .ii { color: var(--ink-3); }
+.save-btn { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 999px; padding: 0; flex: none; }
+.save-btn:hover { background: rgba(255, 255, 255, .8); color: var(--ink); }
+.save-btn.on { color: var(--coral); }
+.btn svg.fill { color: var(--coral); }
+.icon-sm { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 999px; }
+.empty .ico { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 20px; display: grid; place-items: center; background: rgba(255, 255, 255, .8); color: var(--accent); font-size: 0; }
+.tick { display: grid; color: rgba(29, 42, 51, .3); flex: none; }
+.tick.on { color: var(--ok); }
+.row-ic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: rgba(255, 255, 255, .8); color: var(--accent); flex: none; }
+.pick-row { display: flex; align-items: center; gap: 12px; width: 100%; }
+.pick-row svg { color: var(--accent); }
+.chip .ii { vertical-align: -2px; }
+.org-logo svg { color: var(--accent); }
+
+/* ---------- answer chips: obvious selected state ---------- */
+.chip.opt { cursor: pointer; padding: 7px 14px; font-size: .84rem; gap: 6px; background: rgba(255, 255, 255, .8); border: 1px solid rgba(29, 42, 51, .14); color: var(--ink); transition: background .15s, border-color .15s; }
+.chip.opt:hover { border-color: rgba(29, 42, 51, .4); background: #fff; }
+.chip.opt.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip.opt.ok { background: var(--ok); border-color: var(--ok); color: #fff; }
+.chip.opt.bad { background: var(--bad); border-color: var(--bad); color: #fff; }
+.chip.opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.opts { margin-top: 8px; gap: 8px; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* ---------- tax table: aligned columns that never collide ---------- */
+.result-row { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); gap: 8px; align-items: baseline; }
+.result-row span:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- jobs: list + detail ---------- */
+.g-jobs { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); align-items: start; }
+.checker-text { flex: 1 1 280px; min-width: 0; }
+
+@media (max-width: 1280px) {
+  .g-jobs { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1080px) {
+  .hsearch { margin: 0 20px; }
+  .sf-top { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .hsearch { display: none; }
+  .hdr-iconbtn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .9); background: rgba(255, 255, 255, .6); color: var(--ink-2); cursor: pointer; }
+  .app-header.searching .hsearch { display: flex; position: absolute; inset: 8px 12px; margin: 0; max-width: none; z-index: 5; }
+  .app-header.searching .hs-close { display: grid; place-items: center; position: absolute; right: 6px; width: 34px; height: 34px; border: 0; border-radius: 999px; background: rgba(29, 42, 51, .06); color: var(--ink); cursor: pointer; }
+  .app-header.searching .hsearch input[type=search] { padding-right: 48px; background: #fff; }
+  .hsearch-results { max-height: calc(100vh - 140px); }
+  .header-right { gap: 10px; }
+  .bell { width: 40px; height: 40px; }
+  .uc-caret { display: none; }
+  button.user-chip { padding: 0; }
+  .hpop { position: fixed; left: 12px; right: 12px; top: 64px; width: auto; }
+  .hpop--menu { left: auto; width: min(290px, calc(100vw - 24px)); }
+  .sf-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .site-foot { padding: 22px 18px 16px; border-radius: 22px; margin-top: 32px; }
+  /* bottom bar: every icon gets the same box so labels line up */
+  .bottom-nav a svg { width: 28px; height: 28px; padding: 4px; border-radius: 999px; box-sizing: border-box; }
+  .bottom-nav a.active svg { width: 28px; height: 28px; padding: 4px; }
+  .result-row { font-size: .84rem; gap: 6px; }
+  .checker-bar { gap: 10px; }
+}
+.np-item { padding-right: 28px; }
+@media (max-width: 860px) { .hsearch input[type=search]::-webkit-search-cancel-button { display: none; } }

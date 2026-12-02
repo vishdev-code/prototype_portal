@@ -13,12 +13,27 @@
   <link rel="stylesheet" href="design-k.css" />
 </head>
 <body>
+  <a class="skip-link" href="#app">Skip to main content</a>
   <header class="app-header">
     <a class="wordmark" href="#/home" aria-label="Denizns home"><span class="wm-d">D</span>ENIZNS</a>
+    <form class="hsearch" id="hsearch" role="search" autocomplete="off">
+      <span class="hs-icon" id="hsearch-icon" aria-hidden="true"></span>
+      <input id="hsearch-input" type="search" placeholder="Search jobs, events, services and tools" aria-label="Search the portal"
+        role="combobox" aria-autocomplete="list" aria-controls="hsearch-results" aria-expanded="false" />
+      <button type="button" class="hs-close" id="hsearch-close" data-action="close-search" aria-label="Close search"></button>
+      <div class="hsearch-results" id="hsearch-results" role="listbox" aria-label="Search results" hidden></div>
+    </form>
     <div class="header-right">
+      <button type="button" class="hdr-iconbtn" id="hsearch-open" data-action="open-search" aria-label="Search"></button>
       <a class="header-link" href="https://denizns.co.uk" target="_blank" rel="noopener" id="visit-link"></a>
-      <button class="bell" data-action="notifications" title="Notifications" id="bell"></button>
-      <a class="user-chip" href="#/profile" id="user-chip"></a>
+      <div class="hpop-wrap">
+        <button type="button" class="bell" data-action="toggle-notifs" title="Notifications" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="notif-pop"></button>
+        <div class="hpop" id="notif-pop" role="dialog" aria-label="Notifications" hidden></div>
+      </div>
+      <div class="hpop-wrap">
+        <button type="button" class="user-chip" id="user-chip" data-action="toggle-user" aria-haspopup="menu" aria-expanded="false" aria-controls="user-pop" aria-label="Account menu"></button>
+        <div class="hpop hpop--menu" id="user-pop" hidden></div>
+      </div>
     </div>
   </header>
 
@@ -27,7 +42,7 @@
       <button class="collapse-btn" data-action="toggle-sidebar" title="Collapse menu" id="collapse-btn"></button>
       <nav id="nav"></nav>
     </aside>
-    <main id="app"></main>
+    <main id="app" tabindex="-1"></main>
   </div>
 
   <button class="support-fab" data-action="go-support" id="support-fab"></button>
