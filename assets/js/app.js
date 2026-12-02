@@ -98,9 +98,10 @@ function toast(msg) {
   const t = document.createElement('div');
   t.className = 'toast';
   t.textContent = msg;
+  t.setAttribute('role', 'status');
   document.body.appendChild(t);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.remove(), 2600);
+  toastTimer = setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 220); }, 2600);
 }
 
 // ---------------------------------------------------------------- modal
@@ -133,7 +134,15 @@ function openModal({ title, body, submitLabel = 'Save', onSubmit, hideCancel = f
 function askConfirm(title, text, label, onYes) {
   openModal({ title, body: `<p style="margin:0">${text}</p>`, submitLabel: label, onSubmit: () => { onYes(); } });
 }
-function closeModal() { $('#modal-root').innerHTML = ''; modalSubmit = null; }
+function closeModal() {
+  modalSubmit = null;
+  const bd = $('#modal-root .modal-backdrop');
+  if (!bd) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { bd.remove(); return; }
+  // fade out; a modal opened meanwhile replaces #modal-root's content, so only this backdrop is removed
+  bd.classList.add('closing');
+  setTimeout(() => bd.remove(), 180);
+}
 
 const field = (name, label, value = '', { type = 'text', full = false, required = false, placeholder = '' } = {}) => `
   <label class="field ${full ? 'full' : ''}"><span>${label}${required ? ' *' : ''}</span>
@@ -278,21 +287,23 @@ function renderNav(route) {
   const p = state.profile;
   const item = (href, label, ico, active) =>
     `<a class="nav-item ${active ? 'active' : ''}" href="#/${href}" title="${label}" ${active ? 'aria-current="page"' : ''}>${icon(ico)}<span>${label}</span></a>`;
-  $('#nav').innerHTML = `
-    <div class="nav-group"><div class="nav-label">Main</div>
-      ${NAV.map(([k, label, ico]) => item(k, label, ico, k === route)).join('')}</div>`;
-  $('#bottom-nav').innerHTML = NAV.map(([k, label, ico]) => `<a href="#/${k}" class="${k === route ? 'active' : ''}" ${k === route ? 'aria-current="page"' : ''}>${icon(ico, 20)}${label.split(' ')[0]}</a>`).join('');
-  $('#visit-link').innerHTML = `${icon('globe', 20)}<span>Visit website</span>`;
+  if (!$('#nav').children.length) {
+    $('#nav').innerHTML = `<div class="nav-group">${NAV.map(([k, label, ico]) => item(k, label, ico, false)).join('')}</div>`;
+    $('#bottom-nav').innerHTML = NAV.map(([k, label, ico]) => `<a href="#/${k}">${icon(ico, 20)}${label.split(' ')[0]}</a>`).join('');
+  }
+  document.querySelectorAll('#nav .nav-item, #bottom-nav a').forEach(a => {
+    const on = a.getAttribute('href') === '#/' + route;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   const n = unseenNotifs().length;
   $('#bell').innerHTML = icon('bell', 22) + (n ? `<span class="badge">${n}</span>` : '');
   $('#bell').setAttribute('aria-label', n ? `Notifications, ${n} new` : 'Notifications');
-  $('#user-chip').innerHTML = `<div><b>${esc(p.name)}</b><small>Free Member</small></div><span class="avatar">${initials(p.name)}</span>${icon('chevronDown', 16, 'uc-caret')}`;
+  $('#user-chip').innerHTML = `<div><b>${esc(p.name)}</b><small>Free Member</small></div><span class="avatar">${initials(p.name)}</span>`;
   $('#user-chip').classList.toggle('active', route === 'profile');
-  $('#hsearch-icon').innerHTML = icon('search', 18);
-  $('#hsearch-open').innerHTML = icon('search', 20);
-  $('#hsearch-close').innerHTML = icon('x', 18);
   $('#collapse-btn').innerHTML = icon('chevronLeft', 16);
-  $('#support-fab').innerHTML = `${icon('lifebuoy', 22)} Support`;
+  $('#support-fab').innerHTML = `${icon('lifebuoy', 22)}<span>Support</span>`;
+  $('#support-fab').setAttribute('aria-label', 'Support');
   $('#support-fab').classList.toggle('hidden', route === 'support');
   document.body.classList.toggle('collapsed', sidebarCollapsed);
 }
@@ -1307,7 +1318,7 @@ function siteFooter() {
   </footer>`;
 }
 
-// ---------------------------------------------------------------- header: popovers, notifications, search
+// ---------------------------------------------------------------- header: popovers, notifications
 function unseenNotifs() { const seen = new Set(state.seenNotifs || []); return notifications().filter(n => !seen.has(n.key)); }
 function renderNavBadge() {
   const n = unseenNotifs().length;
@@ -1319,6 +1330,22 @@ function openPop(id, btnId) {
   $('#' + btnId).setAttribute('aria-expanded', 'true');
   $('#' + id).querySelector('a, button')?.focus({ preventScroll: true });
 }
+// Account menu: switch between the portal's designs (themes come from theme.js).
+// Each link keeps the current page, e.g. #/jobs stays #/jobs.
+function designMenu() {
+  const themes = window.DENIZNS_THEMES;
+  if (!themes) return '';
+  const current = window.DENIZNS_THEME;
+  const href = key => {
+    const url = new URL(location.href);
+    if (key === 'aurora') url.searchParams.delete('theme'); else url.searchParams.set('theme', key);
+    return url.pathname + url.search + location.hash;
+  };
+  return `<hr><p class="um-label">Design</p>
+    ${Object.entries(themes).map(([k, t]) => `<a role="menuitemradio" aria-checked="${k === current}" class="um-design" href="${href(k)}">
+      <span class="um-sw" style="background:${t.swatch}"></span>${esc(t.label)}${k === current ? icon('check', 16, 'um-on') : ''}</a>`).join('')}
+    <a role="menuitem" href="index.html">${icon('grid', 18)} All designs</a>`;
+}
 function closePops(returnFocus) {
   [['notif-pop', 'bell'], ['user-pop', 'user-chip']].forEach(([id, btn]) => {
     const pop = $('#' + id);
@@ -1328,59 +1355,6 @@ function closePops(returnFocus) {
     if (returnFocus) $('#' + btn).focus();
   });
 }
-
-let searchResults = [];
-let searchActive = 0;
-function searchIndex() {
-  const toolIcon = k => (TOOL_NAV.find(n => n[0] === k) || [])[2] || 'wrench';
-  return [
-    ...NAV.map(([k, l, ic]) => ({ g: 'Pages', t: l, s: 'Page', ic, go: () => go(k) })),
-    { g: 'Pages', t: 'My profile', s: 'Page', ic: 'user', go: () => go('profile') },
-    ...TOOLS.map(t => ({ g: 'Tools', t: t.title, s: t.desc, ic: toolIcon(t.key), go: () => go('tools', t.key) })),
-    ...JOBS.map(j => ({ g: 'Jobs', t: j.title, s: `${j.company} · ${j.location}`, ic: 'briefcase', go: () => actions['open-job']({ id: j.id }) })),
-    ...EVENTS.map(e => ({ g: 'Events', t: e.title, s: `${fmt(e.date)} · ${e.city}`, ic: 'ticket', go: () => { ui.eventsTab = 'all'; ui.eventFilters = { q: e.title, city: '', type: '', format: '' }; go('events'); } })),
-    ...SERVICE_CATEGORIES.map(c => ({ g: 'Services', t: c.key, s: c.blurb, ic: SERVICE_ICONS[c.key] || 'box', go: () => { ui.serviceQ = ''; go('services', c.key); } })),
-    ...PROVIDERS.map(p => ({ g: 'Services', t: p.name, s: `${p.cat} provider`, ic: SERVICE_ICONS[p.cat] || 'box', go: () => { ui.serviceQ = p.name; go('services', p.cat); } })),
-    ...COURSES.map(c => ({ g: 'Skills courses', t: c.title, s: `${c.provider} · ${c.hours}h`, ic: 'cap', go: () => { ui.courseTag = c.tag; go('services', 'Skills'); } })),
-  ];
-}
-function runSearch(q) {
-  const box = $('#hsearch-results'), input = $('#hsearch-input');
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) { box.hidden = true; input.setAttribute('aria-expanded', 'false'); searchResults = []; return; }
-  const per = {};
-  searchResults = searchIndex().filter(r => words.every(w => (r.t + ' ' + r.s).toLowerCase().includes(w)))
-    .filter(r => (per[r.g] = (per[r.g] || 0) + 1) <= 4).slice(0, 14);
-  searchActive = 0;
-  const groups = [...new Set(searchResults.map(r => r.g))];
-  box.innerHTML = searchResults.length ? groups.map(g => `<div class="hs-group"><p>${g}</p>${searchResults.map((r, i) => r.g !== g ? '' :
-    `<button type="button" class="hs-item ${i === searchActive ? 'on' : ''}" role="option" id="hs-opt-${i}" aria-selected="${i === searchActive}" data-action="search-go" data-i="${i}">${icon(r.ic, 18)}<span><b>${esc(r.t)}</b><small>${esc(r.s)}</small></span></button>`).join('')}</div>`).join('')
-    : `<div class="hs-empty">No results for “${esc(q)}”. Try a job title, town, event or service.</div>`;
-  box.hidden = false;
-  input.setAttribute('aria-expanded', 'true');
-  input.setAttribute('aria-activedescendant', searchResults.length ? 'hs-opt-0' : '');
-}
-function moveSearch(d) {
-  if (!searchResults.length) return;
-  searchActive = (searchActive + d + searchResults.length) % searchResults.length;
-  document.querySelectorAll('.hs-item').forEach(el => { const on = +el.dataset.i === searchActive; el.classList.toggle('on', on); el.setAttribute('aria-selected', on); if (on) el.scrollIntoView({ block: 'nearest' }); });
-  $('#hsearch-input').setAttribute('aria-activedescendant', 'hs-opt-' + searchActive);
-}
-function closeSearch(clear) {
-  const box = $('#hsearch-results');
-  if (box) box.hidden = true;
-  $('#hsearch-input')?.setAttribute('aria-expanded', 'false');
-  if (clear) $('#hsearch-input').value = '';
-  if (clear || !$('#hsearch-input').value) document.querySelector('.app-header').classList.remove('searching');
-}
-$('#hsearch-input').addEventListener('input', e => runSearch(e.target.value));
-$('#hsearch-input').addEventListener('focus', e => { if (e.target.value) runSearch(e.target.value); });
-$('#hsearch-input').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); if (searchResults[searchActive]) actions['search-go']({ i: searchActive }); }
-  else if (e.key === 'ArrowDown') { e.preventDefault(); moveSearch(1); }
-  else if (e.key === 'ArrowUp') { e.preventDefault(); moveSearch(-1); }
-});
-$('#hsearch').addEventListener('submit', e => { e.preventDefault(); if (searchResults[searchActive]) actions['search-go']({ i: searchActive }); });
 
 // Routes: #/page or #/page/sub — e.g. #/tools/calendar, #/services/Mortgage
 function render() {
@@ -1399,11 +1373,24 @@ function render() {
   renderNav(route);
   document.title = `${pageTitle(route, sel)} · Denizns`;
   if (changed) {
-    closeSearch(true); // leaving a page clears the header search
+    closeModal(); // a dialog never stays open over a different page (e.g. after the Back button)
     window.scrollTo(0, 0);
     if (hasRendered) $('#app').focus({ preventScroll: true }); // move keyboard / screen-reader focus to the new page
+    markPageEnter();
   }
   hasRendered = true;
+}
+
+// Flags a freshly navigated page for ~1s so themes can run an entrance
+// animation once per navigation (re-renders after an action don't replay it).
+let pageEnterTimer = 0;
+function markPageEnter() {
+  const app = $('#app');
+  app.classList.remove('page-enter');
+  void app.offsetWidth; // restart the animation if we navigate again quickly
+  app.classList.add('page-enter');
+  clearTimeout(pageEnterTimer);
+  pageEnterTimer = setTimeout(() => app.classList.remove('page-enter'), 1000);
 }
 
 function go(route, sub) {
@@ -1754,14 +1741,12 @@ const actions = {
         <a role="menuitem" href="#/jobs" data-action="jobs-tab" data-tab="applied">${icon('send', 18)} My applications</a>
         <a role="menuitem" href="#/support">${icon('lifebuoy', 18)} Help &amp; support</a>
         <a role="menuitem" href="https://denizns.co.uk" target="_blank" rel="noopener">${icon('globe', 18)} Visit denizns.co.uk</a>
+        ${designMenu()}
         <hr>
         <button type="button" role="menuitem" data-action="reset">${icon('rotate', 18)} Reset demo data</button>
       </div>`;
     openPop('user-pop', 'user-chip');
   },
-  'open-search'() { document.querySelector('.app-header').classList.add('searching'); $('#hsearch-input').focus(); },
-  'close-search'() { closeSearch(true); },
-  'search-go'({ i }) { const r = searchResults[+i]; closeSearch(true); if (r) r.go(); },
 };
 
 // ---- delegated events
@@ -1773,10 +1758,11 @@ document.addEventListener('click', e => {
   if (el.tagName === 'A' && el.dataset.action !== 'close-modal') e.preventDefault();
   fn(el.dataset, el, e);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closePops(true); closeSearch(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closePops(true); } });
+// Close header dropdowns on an outside click. Uses the event's original path, because opening
+// the notifications re-renders the bell and detaches the clicked icon from the page.
 document.addEventListener('click', e => {
-  if (!e.target.closest('.hpop-wrap')) closePops();
-  if (!e.target.closest('#hsearch') && !e.target.closest('#hsearch-open')) closeSearch();
+  if (!e.composedPath().some(n => n.classList && n.classList.contains('hpop-wrap'))) closePops();
 });
 
 document.addEventListener('input', e => {

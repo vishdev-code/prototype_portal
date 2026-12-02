@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Denizns Portal</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d2a33'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='700' font-size='20' fill='white' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#1d2a33" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Base layout and components -->
+  <link rel="stylesheet" href="assets/css/base.css" />
+  <!-- Themes. aurora.css is the default look and also lays out the Home page for every theme;
+       iris.css only applies under <html data-theme="iris-…"> (set by theme.js below). -->
+  <link rel="stylesheet" href="assets/css/themes/aurora.css" />
+  <link rel="stylesheet" href="assets/css/themes/iris.css" />
+  <!-- Shared motion & interaction (hover, press, scrolling, entrances) for every theme -->
+  <link rel="stylesheet" href="assets/css/motion.css" />
+  <!-- Picks the theme from ?theme= before first paint -->
+  <script src="assets/js/theme.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#app">Skip to main content</a>
+  <header class="app-header">
+    <a class="wordmark" href="#/home" aria-label="Denizns home"><span class="wm-d">D</span>ENIZNS</a>
+    <div class="header-right">
+      <div class="hpop-wrap">
+        <button type="button" class="bell" data-action="toggle-notifs" title="Notifications" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="notif-pop"></button>
+        <div class="hpop" id="notif-pop" role="dialog" aria-label="Notifications" hidden></div>
+      </div>
+      <div class="hpop-wrap">
+        <button type="button" class="user-chip" id="user-chip" data-action="toggle-user" aria-haspopup="menu" aria-expanded="false" aria-controls="user-pop" aria-label="Account menu"></button>
+        <div class="hpop hpop--menu" id="user-pop" hidden></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="shell" id="shell">
+    <aside class="sidebar">
+      <button class="collapse-btn" data-action="toggle-sidebar" title="Collapse menu" id="collapse-btn"></button>
+      <nav id="nav"></nav>
+    </aside>
+    <main id="app" tabindex="-1"></main>
+  </div>
+
+  <button class="support-fab" data-action="go-support" id="support-fab"></button>
+  <nav class="bottom-nav" id="bottom-nav"></nav>
+  <div id="modal-root"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+  <script src="assets/js/motion.js"></script>
+</body>
+</html>

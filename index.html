@@ -2,54 +2,92 @@
 <html lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Denizns Portal</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d2a33'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='700' font-size='20' fill='white' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Denizns Design Studio</title>
+  <meta name="description" content="The Denizns candidate portal in three designs, all running the same live app." />
+  <meta name="theme-color" content="#f6f3f8" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d1a24'/%3E%3Ctext x='16' y='23' font-family='Arial' font-weight='700' font-size='19' fill='white' text-anchor='middle'%3ED%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
-  <!-- Design K — Aurora glass (remove this line to return to the original look) -->
-  <link rel="stylesheet" href="design-k.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/studio.css" />
 </head>
 <body>
-  <a class="skip-link" href="#app">Skip to main content</a>
-  <header class="app-header">
-    <a class="wordmark" href="#/home" aria-label="Denizns home"><span class="wm-d">D</span>ENIZNS</a>
-    <form class="hsearch" id="hsearch" role="search" autocomplete="off">
-      <span class="hs-icon" id="hsearch-icon" aria-hidden="true"></span>
-      <input id="hsearch-input" type="search" placeholder="Search jobs, events, services and tools" aria-label="Search the portal"
-        role="combobox" aria-autocomplete="list" aria-controls="hsearch-results" aria-expanded="false" />
-      <button type="button" class="hs-close" id="hsearch-close" data-action="close-search" aria-label="Close search"></button>
-      <div class="hsearch-results" id="hsearch-results" role="listbox" aria-label="Search results" hidden></div>
-    </form>
-    <div class="header-right">
-      <button type="button" class="hdr-iconbtn" id="hsearch-open" data-action="open-search" aria-label="Search"></button>
-      <a class="header-link" href="https://denizns.co.uk" target="_blank" rel="noopener" id="visit-link"></a>
-      <div class="hpop-wrap">
-        <button type="button" class="bell" data-action="toggle-notifs" title="Notifications" id="bell" aria-haspopup="true" aria-expanded="false" aria-controls="notif-pop"></button>
-        <div class="hpop" id="notif-pop" role="dialog" aria-label="Notifications" hidden></div>
-      </div>
-      <div class="hpop-wrap">
-        <button type="button" class="user-chip" id="user-chip" data-action="toggle-user" aria-haspopup="menu" aria-expanded="false" aria-controls="user-pop" aria-label="Account menu"></button>
-        <div class="hpop hpop--menu" id="user-pop" hidden></div>
-      </div>
-    </div>
+  <a class="skip-link" href="#designs">Skip to the designs</a>
+
+  <header class="top">
+    <a class="brand" href="index.html" aria-label="Denizns design studio home">
+      <img src="assets/img/denizns-logo.png" alt="Denizns" width="104" height="26" />
+      <span class="brand-sep" aria-hidden="true"></span>
+      <span class="brand-label">Design studio</span>
+    </a>
+    <a class="top-link" href="https://denizns.co.uk" target="_blank" rel="noopener">denizns.co.uk
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
   </header>
 
-  <div class="shell" id="shell">
-    <aside class="sidebar">
-      <button class="collapse-btn" data-action="toggle-sidebar" title="Collapse menu" id="collapse-btn"></button>
-      <nav id="nav"></nav>
-    </aside>
-    <main id="app" tabindex="-1"></main>
-  </div>
+  <main class="wrap">
+    <section class="hero">
+      <p class="eyebrow">Candidate portal · design directions</p>
+      <h1>One portal, three designs</h1>
+      <p class="lede">Every design runs the same live portal — the same pages, data and features. Open one and use it like a candidate would; switch designs at any time from the account menu (click the name and avatar) and you stay on the same page.</p>
+    </section>
 
-  <button class="support-fab" data-action="go-support" id="support-fab"></button>
-  <nav class="bottom-nav" id="bottom-nav"></nav>
-  <div id="modal-root"></div>
+    <section class="grid" id="designs" aria-label="Designs">
+      <a class="card" href="portal.html" style="--accent:#0b6e78">
+        <div class="preview">
+          <iframe src="portal.html" title="Preview of the Aurora glass design" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
+          <span class="preview-shade" aria-hidden="true"></span>
+        </div>
+        <div class="meta">
+          <div class="meta-top"><span class="num">01</span><span class="chip chip-live"><i></i>Current design</span></div>
+          <h2>Aurora glass</h2>
+          <p>The portal as it is today: warm aurora backdrop, frosted-glass cards and ink buttons, with teal and coral accents.</p>
+          <ul class="facts"><li>Live portal</li><li>Glass surfaces</li><li>Teal &amp; coral</li></ul>
+          <div class="foot">
+            <span class="swatches" aria-hidden="true"><i style="background:#ffc3a6"></i><i style="background:#ffe29a"></i><i style="background:#9fe3da"></i><i style="background:#1d2a33"></i></span>
+            <span class="open">Open design <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></span>
+          </div>
+        </div>
+      </a>
 
-  <script src="data.js"></script>
-  <script src="app.js"></script>
+      <a class="card" href="portal.html?theme=iris-lilac" style="--accent:#8A45B8">
+        <div class="preview">
+          <iframe src="portal.html?theme=iris-lilac" title="Preview of the Iris Lilac design" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
+          <span class="preview-shade" aria-hidden="true"></span>
+        </div>
+        <div class="meta">
+          <div class="meta-top"><span class="num">02</span><span class="chip">New design</span></div>
+          <h2>Iris Lilac</h2>
+          <p>Plum and lilac on white, with gradient navigation and buttons and soft, quiet icon tiles.</p>
+          <ul class="facts"><li>Live portal</li><li>Plum gradient</li><li>Soft tiles</li></ul>
+          <div class="foot">
+            <span class="swatches" aria-hidden="true"><i style="background:#3E0D58"></i><i style="background:#8A45B8"></i><i style="background:#C9AEE0"></i><i style="background:#EDE1F4"></i></span>
+            <span class="open">Open design <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></span>
+          </div>
+        </div>
+      </a>
+
+      <a class="card" href="portal.html?theme=iris-gradient" style="--accent:#5C1C80">
+        <div class="preview">
+          <iframe src="portal.html?theme=iris-gradient" title="Preview of the Iris Gradient design" tabindex="-1" aria-hidden="true" loading="lazy"></iframe>
+          <span class="preview-shade" aria-hidden="true"></span>
+        </div>
+        <div class="meta">
+          <div class="meta-top"><span class="num">03</span><span class="chip">New design</span></div>
+          <h2>Iris Gradient</h2>
+          <p>The Iris look with bold plum-gradient icon tiles, for a stronger and more branded feel.</p>
+          <ul class="facts"><li>Live portal</li><li>Plum gradient</li><li>Gradient tiles</li></ul>
+          <div class="foot">
+            <span class="swatches" aria-hidden="true"><i style="background:linear-gradient(135deg,#3E0D58,#8A45B8)"></i><i style="background:#5C1C80"></i><i style="background:#A277C4"></i><i style="background:#FBF8FD"></i></span>
+            <span class="open">Open design <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5"/></svg></span>
+          </div>
+        </div>
+      </a>
+    </section>
+
+    <p class="note">All three designs share one account and one set of saved data, so a job you save or a ticket you raise in one design shows up in the others.</p>
+  </main>
+
+  <script src="assets/js/studio.js"></script>
 </body>
 </html>

@@ -1,0 +1,201 @@
+/* =====================================================================
+   MOTION & INTERACTION — shared by every theme
+   Loaded after the theme stylesheets, so all three designs move the same
+   way. Modelled on the Iris prototype's interaction design:
+     1. springy hover "bulge" on cards, tiles, rows and buttons
+     2. press-to-click feedback (things squeeze slightly, then spring back)
+     3. icon micro-motion on hover
+     4. scrolling aids: sticky filter bars, sticky job panel, header shadow
+     5. page entrance, modal and toast animations
+   Themes own colours; this file only owns movement and scroll behaviour.
+   All movement is switched off for people who ask for reduced motion.
+   ===================================================================== */
+
+/* smooth cross-fade when switching design or opening the portal from the studio */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+
+:root {
+  --spring: cubic-bezier(.34, 1.3, .64, 1);         /* card / button bulge */
+  --spring-strong: cubic-bezier(.34, 1.5, .64, 1);  /* small icons */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --lift-shadow: 0 14px 34px -18px rgba(40, 20, 60, .42);
+  --filters-h: 68px;                                 /* height of a sticky filter bar */
+}
+
+/* anchors and scrollIntoView() land below the fixed header */
+html { scroll-padding-top: calc(var(--header-h) + 16px); }
+
+/* =====================================================================
+   1–3. Hover bulge, press feedback, icon micro-motion
+   ===================================================================== */
+
+/* what moves, and how it springs */
+.stat-card, .hub-tile, .tool-tile, .cat-tile, .sx-tile, .sx-cc, .quick, .kd-quick button,
+.event-card, .card.provider, .job-card, .ticket-row, .kd-ev, .kd-job, .list-row, .sx-mini,
+.btn, .tabs button, .chip.opt, .sx-chip, .save-btn, .bell, button.user-chip,
+.nav-item, .bottom-nav a, .wordmark {
+  transition: transform .18s var(--spring), box-shadow .18s ease, background-color .15s ease,
+    border-color .15s ease, color .15s ease, filter .18s ease;
+}
+.wordmark { display: inline-block; }
+.nav-item svg, .bell svg, .hub-tile .ico, .tool-tile .ico, .sx-ic, .sx-cover-ic,
+.kd-quick svg, .sx-go, .kd-ch a svg, .org-logo, .avatar, .date-badge, .collapse-btn svg {
+  transition: transform .2s var(--spring-strong), background-color .2s ease, color .2s ease;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* tiles lift the most */
+  .hub-tile:hover, .tool-tile:hover, .cat-tile:hover, .sx-tile:hover, .quick:hover, .kd-quick button:hover {
+    transform: translateY(-4px) scale(1.025); box-shadow: var(--lift-shadow);
+  }
+  /* cards lift a little */
+  .stat-card:hover, .event-card:hover, .sx-cc:hover, .card.provider:hover {
+    transform: translateY(-3px) scale(1.018); box-shadow: var(--lift-shadow);
+  }
+  /* list rows swell slightly */
+  .job-card:hover, .kd-ev:hover, .kd-job:hover, .list-row:hover, .sx-mini:hover { transform: scale(1.012); }
+  /* controls */
+  .btn:hover { transform: translateY(-1px) scale(1.04); }
+  .btn.link:hover, .btn:disabled:hover { transform: none; }
+  .tabs button:hover, .chip.opt:hover, .sx-chip:hover { transform: scale(1.05); }
+  .save-btn:hover { transform: scale(1.28); }
+  .support-fab:hover { transform: translateY(-2px) scale(1.05); }
+  .wordmark:hover { transform: scale(1.04); }
+
+  /* icons grow with their tile */
+  .nav-item:hover svg { transform: scale(1.22); }
+  .nav-item.active:hover svg { transform: scale(1.14); }
+  .bell:hover svg { transform: scale(1.18); }
+  .hub-tile:hover .ico, .tool-tile:hover .ico, .sx-tile:hover .sx-ic, .kd-quick button:hover svg,
+  .sx-cc:hover .sx-cover-ic { transform: scale(1.1); }
+  .sx-tile:hover .sx-go { transform: translateX(3px) scale(1.1); }
+  .kd-ch a:hover svg { transform: translateX(3px); }
+  .job-card:hover .org-logo, .list-row:hover .org-logo { transform: scale(1.1); }
+  .kd-ev:hover .date-badge, .list-row:hover .date-badge, .event-card:hover .date-badge { transform: scale(1.07); }
+  button.user-chip:hover .avatar { transform: scale(1.08); }
+}
+
+/* press: squeeze on click, spring back on release */
+@media (prefers-reduced-motion: no-preference) {
+  .btn:active, .tabs button:active, .chip.opt:active, .sx-chip:active,
+  .hub-tile:active, .tool-tile:active, .cat-tile:active, .sx-tile:active, .quick:active, .kd-quick button:active,
+  .stat-card:active, .nav-item:active, .bottom-nav a:active, .support-fab:active,
+  .bell:active, button.user-chip:active, .save-btn:active {
+    transform: scale(.97); transition-duration: .08s;
+  }
+  .job-card:active, .ticket-row:active { transform: scale(.99); transition-duration: .08s; }
+  .btn.link:active, .btn:disabled:active { transform: none; }
+}
+
+/* reduced motion: hover and press never move anything (also cancels the themes' own lifts) */
+@media (prefers-reduced-motion: reduce) {
+  .hub-tile:hover, .tool-tile:hover, .cat-tile:hover, .sx-tile:hover, .quick:hover, .kd-quick button:hover,
+  .stat-card:hover, .event-card:hover, .sx-cc:hover, .card.provider:hover, .support-fab:hover,
+  .sx-tile:hover .sx-ic, .sx-tile:hover .sx-go { transform: none; }
+}
+
+/* sidebar collapse arrow turns smoothly */
+.collapse-btn svg { transition-duration: .28s; transition-timing-function: var(--ease-out); }
+
+/* FAQ: a chevron that rotates open, and the answer eases in */
+details.faq summary { list-style: none; display: flex; align-items: center; gap: 10px; }
+details.faq summary::-webkit-details-marker { display: none; }
+details.faq summary::before {
+  content: '›'; flex: none; display: inline-block; width: 10px; font-size: 19px; line-height: 1;
+  color: var(--accent); transition: transform .2s var(--ease-out);
+}
+details.faq[open] summary::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  details.faq[open] > :not(summary) { animation: pageRise .28s var(--ease-out) both; }
+}
+
+/* =====================================================================
+   Support button: a compact circle that slides its label out on hover
+   ===================================================================== */
+.support-fab {
+  width: 56px; height: 56px; padding: 0 16px; gap: 0; justify-content: flex-start; overflow: hidden; white-space: nowrap;
+  transition: width .3s var(--ease-out), gap .3s var(--ease-out), transform .18s var(--spring), box-shadow .2s ease, filter .18s ease;
+}
+.support-fab svg { flex: none; }
+.support-fab span { max-width: 0; opacity: 0; transition: max-width .3s var(--ease-out), opacity .2s ease; }
+.support-fab:hover, .support-fab:focus-visible { width: 140px; gap: 10px; }
+.support-fab:hover span, .support-fab:focus-visible span { max-width: 90px; opacity: 1; }
+
+/* =====================================================================
+   4. Scrolling
+   ===================================================================== */
+
+/* header picks up a soft shadow once the page scrolls (motion.js sets .is-scrolled) */
+.app-header { transition: box-shadow .25s ease, background-color .25s ease; }
+.is-scrolled .app-header { box-shadow: 0 10px 30px -20px rgba(40, 20, 60, .45); }
+
+/* sidebar menu scrolls on its own if it ever outgrows the screen */
+.sidebar nav { padding-top: 22px; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* Jobs & Events: the filter bar stays put under the header while the list scrolls */
+@media (min-width: 861px) {
+  .filters {
+    position: sticky; top: var(--header-h); z-index: 20;
+    margin: 0 -36px 16px; padding: 12px 36px; min-height: var(--filters-h);
+    background: rgba(255, 255, 255, .78);
+    backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+    border-bottom: 1px solid var(--line);
+  }
+}
+@media (min-width: 861px) and (max-width: 1080px) {
+  .filters { margin-left: -24px; margin-right: -24px; padding-left: 24px; padding-right: 24px; }
+}
+
+/* Jobs: the detail panel follows you down a long list, just under the filter bar */
+@media (min-width: 1281px) {
+  #job-detail {
+    position: sticky; top: calc(var(--header-h) + var(--filters-h) + 16px);
+    max-height: calc(100vh - var(--header-h) - var(--filters-h) - 32px);
+    overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; border-radius: 24px;
+  }
+  .job-detail { position: static; }
+}
+
+/* =====================================================================
+   5. Page entrance, modal, toast
+   ===================================================================== */
+@keyframes pageRise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes ringIn { from { opacity: 0; transform: rotate(-24deg) scale(.94); } }
+@keyframes barGrow { from { width: 0; } }
+@keyframes fadeIn { from { opacity: 0; } }
+@keyframes fadeOut { to { opacity: 0; } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(16px) scale(.97); } }
+@keyframes modalOut { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 14px) scale(.96); } }
+@keyframes toastOut { to { opacity: 0; transform: translate(-50%, 8px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* pages rise in once per navigation (app.js adds .page-enter for ~1s) */
+  #app.page-enter > :not(.kd), #app.page-enter > .kd > * { animation: pageRise .45s var(--ease-out) both; }
+  #app.page-enter > :nth-child(2), #app.page-enter > .kd > :nth-child(2) { animation-delay: .04s; }
+  #app.page-enter > :nth-child(3), #app.page-enter > .kd > :nth-child(3) { animation-delay: .08s; }
+  #app.page-enter > :nth-child(4), #app.page-enter > .kd > :nth-child(4) { animation-delay: .12s; }
+  #app.page-enter > :nth-child(n+5), #app.page-enter > .kd > :nth-child(n+5) { animation-delay: .16s; }
+  #app.page-enter .kd-ring svg { animation: ringIn .9s var(--ease-out) .1s both; }
+  #app.page-enter .progress > div { animation: barGrow .9s cubic-bezier(.3, .7, .2, 1) .2s both; }
+
+  /* modals fade and lift in, fade out (app.js adds .closing) */
+  .modal-backdrop { animation: fadeIn .2s ease both; }
+  .modal-backdrop .modal { animation: modalIn .28s var(--ease-out) both; }
+  .modal-backdrop.closing { animation: fadeOut .18s ease both; pointer-events: none; }
+  .modal-backdrop.closing .modal { animation: modalOut .18s ease both; }
+
+  /* toasts slide up in, fade down out (app.js adds .out) */
+  .toast { animation: toastIn .3s var(--ease-out) both; }
+  .toast.out { animation: toastOut .2s ease both; }
+}
+
+/* =====================================================================
+   Small screens
+   ===================================================================== */
+@media (max-width: 860px) {
+  .toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .bottom-nav a svg { transition: background-color .2s ease, color .2s ease, transform .2s var(--spring-strong); }
+}

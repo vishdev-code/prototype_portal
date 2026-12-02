@@ -1,0 +1,344 @@
+/* =====================================================================
+   THEME — Iris (plum & lilac)
+   Two variants of one theme, selected on <html data-theme="…">:
+     iris-lilac     soft lilac icon tiles
+     iris-gradient  bold plum-gradient icon tiles
+   Loaded after base.css and themes/aurora.css. Every rule is scoped to
+   [data-theme^="iris"], so this file has no effect on the Aurora theme.
+   It only re-skins the markup app.js renders — no layout or logic lives here.
+   ===================================================================== */
+
+/* ---------- tokens ---------- */
+:root[data-theme^="iris"] {
+  --lilac-50: #FBF8FD;
+  --lilac-100: #F2EAF7;
+  --lilac-200: #E4D6EE;
+  --lilac-300: #C9AEE0;
+  --lilac-400: #A277C4;
+  --primary: #3E0D58;
+  --primary-hover: #551A74;
+  --primary-soft: #EDE1F4;
+  --grad-a: #3E0D58;
+  --grad-m: #5C1C80;
+  --grad-b: #8A45B8;
+  --grad: linear-gradient(135deg, var(--grad-a) 0%, var(--grad-m) 52%, var(--grad-b) 100%);
+  --surface: #F7F1FB;
+  --tag-bg: #E8DAF1;
+  --line-strong: rgba(62, 13, 88, .22);
+  --shadow-hover: 0 14px 34px -18px rgba(62, 13, 88, .45);
+
+  /* base.css + aurora.css tokens, remapped */
+  --brand: #3E0D58;
+  --brand-600: #551A74;
+  --brand-50: #EDE1F4;
+  --accent: #3E0D58;
+  --accent-50: #F3E3F8;
+  --coral: #8A45B8;
+  --coral-text: #5C1C80;
+  --slate: #3E0D58;
+  --ink: #2A1138;
+  --ink-2: #4B3A57;
+  --ink-3: #6B5A78;
+  --line: rgba(62, 13, 88, .12);
+  --bg: #FFFFFF;
+  --card: var(--surface);
+  --event: #5C1C80;
+  --event-50: #EDE1F4;
+  --radius: 18px;
+  --shadow: 0 1px 2px rgba(62, 13, 88, .04), 0 10px 26px -18px rgba(62, 13, 88, .26);
+  --glass: var(--surface);
+  --glass-strong: #FFFFFF;
+  --glass-edge: rgba(62, 13, 88, .12);
+  --glass-blur: none;
+}
+
+/* ---------- page & type ---------- */
+[data-theme^="iris"] body {
+  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: 14.5px;
+  background-color: #fff;
+  background-image:
+    radial-gradient(880px 520px at -4% -8%, rgba(138, 69, 184, .16) 0%, rgba(138, 69, 184, 0) 62%),
+    radial-gradient(760px 460px at 104% -2%, rgba(62, 13, 88, .11) 0%, rgba(62, 13, 88, 0) 63%),
+    radial-gradient(840px 560px at 103% 103%, rgba(138, 69, 184, .14) 0%, rgba(138, 69, 184, 0) 62%),
+    radial-gradient(680px 500px at -4% 101%, rgba(92, 28, 128, .10) 0%, rgba(92, 28, 128, 0) 62%);
+  background-attachment: fixed;
+}
+[data-theme^="iris"] h1, [data-theme^="iris"] h2, [data-theme^="iris"] h3,
+[data-theme^="iris"] .kd-rc b, [data-theme^="iris"] .kd-next b, [data-theme^="iris"] .kd-visa b,
+[data-theme^="iris"] .stat-card .num, [data-theme^="iris"] .sx-tile b, [data-theme^="iris"] .sf-mark {
+  font-family: 'Outfit', 'Inter', sans-serif;
+}
+[data-theme^="iris"] h1 { font-weight: 700; letter-spacing: -.02em; }
+[data-theme^="iris"] h2, [data-theme^="iris"] h3 { font-weight: 600; letter-spacing: -.01em; }
+[data-theme^="iris"] a { color: var(--primary); }
+[data-theme^="iris"] :focus-visible { outline-color: var(--primary); }
+[data-theme^="iris"] input[type=radio], [data-theme^="iris"] input[type=checkbox], [data-theme^="iris"] input[type=range] { accent-color: var(--primary); }
+[data-theme^="iris"] .skip-link { background: var(--primary); }
+
+/* ---------- header ---------- */
+[data-theme^="iris"] .app-header {
+  background: rgba(255, 255, 255, .72);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px) saturate(140%); -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+[data-theme^="iris"] .wordmark { color: var(--primary); font-family: 'Outfit', sans-serif; font-weight: 500; letter-spacing: 1.2px; }
+[data-theme^="iris"] .wm-d::before { background: var(--grad); }
+[data-theme^="iris"] .bell { background: none; border: 0; border-radius: 50%; color: var(--ink-3); }
+[data-theme^="iris"] .bell:hover, [data-theme^="iris"] .bell[aria-expanded="true"] { background: var(--surface); }
+[data-theme^="iris"] .bell .badge { background: var(--grad); border-color: #fff; }
+[data-theme^="iris"] .user-chip small { color: var(--primary); }
+[data-theme^="iris"] .user-chip .avatar,
+[data-theme^="iris"] .avatar { background: var(--grad); color: #fff; }
+[data-theme^="iris"] button.user-chip:hover,
+[data-theme^="iris"] button.user-chip[aria-expanded="true"],
+[data-theme^="iris"] button.user-chip.active { background: var(--surface); }
+
+/* header dropdowns */
+[data-theme^="iris"] .hpop { background: #fff; border: 1px solid var(--line); box-shadow: 0 24px 50px -20px rgba(62, 13, 88, .45); backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 18px; }
+[data-theme^="iris"] .np-item:hover,
+[data-theme^="iris"] .um-list a:hover, [data-theme^="iris"] .um-list button:hover,
+[data-theme^="iris"] .um-list a:focus-visible, [data-theme^="iris"] .um-list button:focus-visible,
+[data-theme^="iris"] .hpop-foot:hover { background: var(--lilac-100); }
+[data-theme^="iris"] .np-item.new::after { background: var(--grad); }
+[data-theme^="iris"] .um-list a svg, [data-theme^="iris"] .um-list button svg { color: var(--primary); }
+[data-theme^="iris"] .um-head .avatar { background: var(--grad); color: #fff; }
+[data-theme^="iris"] .um-list .um-on { color: var(--primary); }
+
+/* ---------- sidebar ---------- */
+[data-theme^="iris"] .sidebar { background: rgba(255, 255, 255, .35); border-right: 1px solid var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-theme^="iris"] .nav-item { border-radius: 12px; padding: 11px 13px; gap: 13px; margin-bottom: 4px; color: var(--ink-3); font-size: 14.5px; font-weight: 500; }
+[data-theme^="iris"] .nav-item svg { width: 20px; height: 20px; padding: 0; background: none; border-radius: 0; }
+[data-theme^="iris"] .nav-item:hover { background: var(--lilac-100); color: var(--ink); }
+[data-theme^="iris"] .nav-item.active { background: var(--grad); color: #fff; font-weight: 600; box-shadow: 0 8px 18px -12px rgba(62, 13, 88, .7); }
+[data-theme^="iris"] .nav-item.active svg { background: none; color: #fff; }
+[data-theme^="iris"] .collapsed .nav-item { padding: 11px 0; }
+[data-theme^="iris"] .collapsed .nav-item.active { background: var(--grad); box-shadow: 0 8px 18px -12px rgba(62, 13, 88, .7); }
+[data-theme^="iris"] .collapse-btn { background: #fff; border-color: var(--line); color: var(--ink-3); box-shadow: var(--shadow); }
+@media (max-width: 1080px) {
+  [data-theme^="iris"] .nav-item { padding: 11px 0; }
+  [data-theme^="iris"] .nav-item.active { background: var(--grad); }
+}
+
+/* ---------- floating support + mobile bottom bar ---------- */
+[data-theme^="iris"] .support-fab { background: var(--grad); color: #fff; border: 0; box-shadow: 0 10px 28px -12px rgba(62, 13, 88, .6); font-weight: 600; backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-theme^="iris"] .support-fab:hover { filter: brightness(1.12); }
+@media (max-width: 860px) {
+  [data-theme^="iris"] .bottom-nav { background: rgba(255, 255, 255, .94); border-top: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  [data-theme^="iris"] .bottom-nav a { color: var(--ink-3); }
+  [data-theme^="iris"] .bottom-nav a.active { color: var(--primary); }
+  [data-theme^="iris"] .bottom-nav a.active svg { background: var(--grad); color: #fff; }
+}
+
+/* ---------- surfaces ---------- */
+[data-theme^="iris"] .card, [data-theme^="iris"] .stat-card, [data-theme^="iris"] .cat-tile,
+[data-theme^="iris"] .checker-bar, [data-theme^="iris"] .pack, [data-theme^="iris"] .glass,
+[data-theme^="iris"] .neutral-banner, [data-theme^="iris"] .sx-tile, [data-theme^="iris"] .sx-cc {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: var(--shadow);
+}
+[data-theme^="iris"] .card, [data-theme^="iris"] .glass, [data-theme^="iris"] .sx-tile, [data-theme^="iris"] .sx-cc { border-radius: 18px; }
+[data-theme^="iris"] .stat-card, [data-theme^="iris"] .cat-tile, [data-theme^="iris"] .checker-bar, [data-theme^="iris"] .pack { border-radius: 16px; }
+[data-theme^="iris"] .stat-card .num { color: var(--primary); font-weight: 700; }
+[data-theme^="iris"] .stat-card .lbl { color: var(--ink-3); }
+[data-theme^="iris"] .stat-card.active { border: 2px solid var(--primary); }
+[data-theme^="iris"] .c-ink, [data-theme^="iris"] .c-amber, [data-theme^="iris"] .c-blue,
+[data-theme^="iris"] .c-green, [data-theme^="iris"] .c-plum { color: var(--primary); }
+[data-theme^="iris"] .divider, [data-theme^="iris"] .list-row { border-color: var(--line); }
+
+/* hover colours (the movement itself — lift, bulge, press — lives in motion.css) */
+[data-theme^="iris"] .stat-card:hover, [data-theme^="iris"] .cat-tile:hover,
+[data-theme^="iris"] .hub-tile:hover, [data-theme^="iris"] .tool-tile:hover, [data-theme^="iris"] .sx-tile:hover,
+[data-theme^="iris"] .kd-quick button:hover {
+  border-color: var(--primary); background: var(--surface); box-shadow: var(--shadow-hover);
+}
+[data-theme^="iris"] .sx-cc:hover, [data-theme^="iris"] .event-card:hover, [data-theme^="iris"] .card.provider:hover { box-shadow: var(--shadow-hover); }
+[data-theme^="iris"] .tool-tile.active, [data-theme^="iris"] .cat-tile.active { border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px var(--primary-soft); }
+[data-theme^="iris"] .quick:hover { box-shadow: var(--shadow-hover); }
+
+/* ---------- buttons, chips, inputs ---------- */
+[data-theme^="iris"] .btn { background: var(--grad); color: #fff; font-weight: 600; border: 0; }
+[data-theme^="iris"] .btn:hover { background: var(--grad); filter: brightness(1.12); }
+[data-theme^="iris"] .btn.accent, [data-theme^="iris"] .btn.accent:hover { background: var(--grad); }
+[data-theme^="iris"] .btn.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line-strong); }
+[data-theme^="iris"] .btn.ghost:hover { background: var(--lilac-100); filter: none; }
+[data-theme^="iris"] .btn.subtle { background: var(--primary-soft); color: var(--primary); border: 0; }
+[data-theme^="iris"] .btn.subtle:hover { background: var(--lilac-200); filter: none; }
+[data-theme^="iris"] .btn.link, [data-theme^="iris"] .btn.link:hover { background: none; color: var(--primary); filter: none; }
+[data-theme^="iris"] .btn:disabled { filter: none; }
+[data-theme^="iris"] .back { color: var(--primary); }
+[data-theme^="iris"] .btn svg.fill { color: #fff; }
+
+[data-theme^="iris"] .chip { background: var(--lilac-100); border-color: transparent; color: var(--ink-2); font-weight: 600; }
+[data-theme^="iris"] .chip.brand { background: var(--tag-bg); color: var(--primary); }
+[data-theme^="iris"] .chip.accent { background: var(--accent-50); color: var(--coral-text); }
+[data-theme^="iris"] .chip.event { background: var(--primary-soft); color: var(--grad-m); }
+[data-theme^="iris"] .chip.opt { background: #fff; border: 1px solid var(--line-strong); color: var(--ink); }
+[data-theme^="iris"] .chip.opt:hover { border-color: var(--primary); background: var(--lilac-50); }
+[data-theme^="iris"] .chip.opt.on { background: var(--grad); border-color: transparent; color: #fff; }
+[data-theme^="iris"] .chip.opt:has(input:focus-visible) { outline-color: var(--primary); }
+
+[data-theme^="iris"] input[type=text], [data-theme^="iris"] input[type=email], [data-theme^="iris"] input[type=number],
+[data-theme^="iris"] input[type=date], [data-theme^="iris"] input[type=month], [data-theme^="iris"] input[type=search],
+[data-theme^="iris"] select, [data-theme^="iris"] textarea {
+  background: #fff; border: 1px solid var(--line); border-radius: 11px;
+}
+[data-theme^="iris"] input:focus, [data-theme^="iris"] select:focus, [data-theme^="iris"] textarea:focus {
+  outline: 3px solid var(--primary-soft); border-color: var(--primary);
+}
+
+[data-theme^="iris"] .tabs button { background: #fff; border: 1px solid var(--line); color: var(--ink-3); font-weight: 600; backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-theme^="iris"] .tabs button:hover { background: #fff; border-color: var(--line-strong); }
+[data-theme^="iris"] .tabs button.active { background: var(--grad); border-color: transparent; color: #fff; }
+[data-theme^="iris"] .tabs .count { background: var(--primary-soft); color: var(--primary); }
+[data-theme^="iris"] .tabs button.active .count { background: rgba(255, 255, 255, .22); color: #fff; }
+
+/* ---------- shared pieces ---------- */
+[data-theme^="iris"] .progress { background: var(--lilac-200); height: 8px; }
+[data-theme^="iris"] .progress > div { background: var(--grad); }
+[data-theme^="iris"] .date-badge { background: var(--primary-soft); color: var(--primary); border-radius: 10px; }
+[data-theme^="iris"] .org-logo { background: var(--primary-soft); color: var(--primary); border-radius: 10px; }
+[data-theme^="iris"] .org-logo svg { color: var(--primary); }
+[data-theme^="iris"] .save-btn { color: var(--ink-3); }
+[data-theme^="iris"] .save-btn:hover { background: var(--lilac-100); color: var(--primary); }
+[data-theme^="iris"] .save-btn.on { color: var(--primary); }
+[data-theme^="iris"] .pipeline div::before { background: var(--lilac-200); }
+[data-theme^="iris"] .pipeline div.done::before { background: var(--grad); }
+[data-theme^="iris"] .pipeline div.done { color: var(--primary); }
+[data-theme^="iris"] .result-box { background: var(--lilac-100); border-radius: 16px; }
+[data-theme^="iris"] .result-row { border-bottom-color: rgba(62, 13, 88, .16); }
+[data-theme^="iris"] .result-row.total { color: var(--primary); }
+[data-theme^="iris"] .neutral-banner { background: #fff; }
+[data-theme^="iris"] .free-pill { background: var(--tag-bg); color: var(--primary); }
+[data-theme^="iris"] .credit-pill { background: var(--lilac-100); color: var(--ink-3); }
+[data-theme^="iris"] .checker-result { background: #fff; border-color: var(--line-strong); }
+[data-theme^="iris"] .pack:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+[data-theme^="iris"] .empty .ico { background: var(--primary-soft); color: var(--primary); }
+[data-theme^="iris"] .tick.on { color: var(--primary); }
+[data-theme^="iris"] .pick-row svg { color: var(--primary); }
+[data-theme^="iris"] .job-meta .ii { color: var(--ink-3); }
+[data-theme^="iris"] .icon-sm:hover { background: var(--lilac-100); }
+
+/* ---------- icon tiles — the one place the two variants differ ---------- */
+/* Lilac: soft tile, plum glyph */
+[data-theme="iris-lilac"] .hub-tile .ico, [data-theme="iris-lilac"] .tool-tile .ico,
+[data-theme="iris-lilac"] .checker-ico, [data-theme="iris-lilac"] .row-ic, [data-theme="iris-lilac"] .sx-ic {
+  background: var(--primary-soft); color: var(--primary); border-radius: 10px; box-shadow: none;
+}
+[data-theme="iris-lilac"] .kd-quick svg { background: var(--primary-soft); color: var(--primary); }
+/* Gradient: plum gradient tile, white glyph */
+[data-theme="iris-gradient"] .hub-tile .ico, [data-theme="iris-gradient"] .tool-tile .ico,
+[data-theme="iris-gradient"] .checker-ico, [data-theme="iris-gradient"] .row-ic, [data-theme="iris-gradient"] .sx-ic {
+  background: var(--grad); color: #fff; border-radius: 11px; box-shadow: 0 4px 12px -6px rgba(62, 13, 88, .5);
+}
+[data-theme="iris-gradient"] .kd-quick svg { background: var(--grad); color: #fff; box-shadow: 0 4px 12px -6px rgba(62, 13, 88, .5); }
+/* tiles sitting on a gradient or dark surface flip back to pale */
+[data-theme="iris-gradient"] .sx-cover .sx-ic { background: rgba(255, 255, 255, .85); color: var(--primary); box-shadow: none; }
+
+/* aurora tints collapse to one lilac family under Iris */
+[data-theme^="iris"] .t-peach, [data-theme^="iris"] .t-sun, [data-theme^="iris"] .t-teal, [data-theme^="iris"] .t-sky {
+  --tb: #EDE1F4; --tb2: #C9AEE0; --tf: #3E0D58;
+}
+
+/* ---------- profile ---------- */
+[data-theme^="iris"] .cover { background: var(--grad); }
+[data-theme^="iris"] .avatar.lg { background: var(--grad); border-color: #fff; }
+
+/* ---------- jobs ---------- */
+[data-theme^="iris"] .job-card { border-bottom-color: var(--line); }
+[data-theme^="iris"] .job-card:hover { background: var(--lilac-100); }
+[data-theme^="iris"] .job-card.selected { background: #fff; box-shadow: inset 3px 0 0 var(--primary); }
+
+/* ---------- calendar ---------- */
+[data-theme^="iris"] .cal-grid, [data-theme^="iris"] .cal-grid .dow, [data-theme^="iris"] .cal-cell { border-color: var(--line); }
+[data-theme^="iris"] .cal-grid .dow { background: var(--lilac-100); color: var(--ink-3); }
+[data-theme^="iris"] .cal-cell { background: #fff; }
+[data-theme^="iris"] .cal-cell:hover { background: var(--lilac-50); }
+[data-theme^="iris"] .cal-cell.other { background: var(--lilac-50); color: #b9aac4; }
+[data-theme^="iris"] .cal-cell.today .dnum { background: var(--grad); color: #fff; }
+[data-theme^="iris"] .cal-cell.sel { box-shadow: inset 0 0 0 2px var(--primary); }
+
+/* ---------- support ---------- */
+[data-theme^="iris"] .ticket-row { border-bottom-color: var(--line); }
+[data-theme^="iris"] .ticket-row:hover { background: var(--lilac-100); }
+[data-theme^="iris"] .ticket-row.selected { background: #fff; box-shadow: inset 3px 0 0 var(--primary); }
+[data-theme^="iris"] .msg { border-radius: 14px; }
+[data-theme^="iris"] .msg.me { background: var(--grad); color: #fff; }
+[data-theme^="iris"] .msg.them { background: #fff; border: 1px solid var(--line); }
+[data-theme^="iris"] details.faq { border-bottom-color: var(--line); }
+[data-theme^="iris"] details.faq summary::marker { color: var(--primary); }
+
+/* ---------- modal & toast ---------- */
+[data-theme^="iris"] .modal-backdrop { background: rgba(42, 17, 56, .38); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+[data-theme^="iris"] .modal { background: #fff; border: 0; border-radius: 22px; box-shadow: 0 40px 90px -30px rgba(42, 17, 56, .6); }
+[data-theme^="iris"] .modal header { background: var(--surface); }
+[data-theme^="iris"] .modal header, [data-theme^="iris"] .modal footer { border-color: var(--line); }
+[data-theme^="iris"] .toast { background: var(--ink); border-radius: 14px; }
+
+/* ---------- home ---------- */
+[data-theme^="iris"] .kd-date { font-family: 'Inter', sans-serif; color: var(--primary); font-size: 13.5px; }
+[data-theme^="iris"] .kd-hi h1 { font-weight: 700; letter-spacing: -.025em; }
+[data-theme^="iris"] .kr-d { stroke: url(#irisGrad); }
+[data-theme^="iris"] .kr-n { stroke: var(--lilac-300); }
+[data-theme^="iris"] .kr-t { stroke: var(--lilac-100); }
+[data-theme^="iris"] .kd-rc span { color: var(--primary); }
+[data-theme^="iris"] .kd-k { color: var(--ink-3); }
+/* visa: a regular card here (Aurora draws it as a dashed ID card) */
+[data-theme^="iris"] .kd-visa { border: 1px solid var(--line); background: var(--surface); border-radius: 18px; padding: 18px 22px; box-shadow: var(--shadow); }
+[data-theme^="iris"] .kd-visa b { font-size: 19px; font-weight: 600; }
+[data-theme^="iris"] .kd-visa .chip { background: var(--tag-bg); color: var(--primary); }
+[data-theme^="iris"] .kd-prof { padding: 18px 22px; }
+[data-theme^="iris"] .kd-ev, [data-theme^="iris"] .kd-job { border-top-color: var(--line); }
+[data-theme^="iris"] .kd-ev em { background: var(--tag-bg); color: var(--primary); font-weight: 600; }
+[data-theme^="iris"] .kd-vs { background: var(--tag-bg); color: var(--primary); font-weight: 600; }
+[data-theme^="iris"] .kd-ch a { color: var(--primary); font-weight: 600; }
+[data-theme^="iris"] .kd-quick button { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; gap: 3px; }
+[data-theme^="iris"] .kd-quick b { font-weight: 600; font-size: 13.5px; }
+[data-theme^="iris"] .kd-quick svg { width: 34px; height: 34px; padding: 8px; border-radius: 10px; margin-bottom: 8px; }
+/* Iris card order: Coming up · Jobs · Need help, then Upcoming events · Quick access */
+[data-theme^="iris"] .kd-grid > :nth-child(4) { order: -1; }
+[data-theme^="iris"] .kd-grid { align-items: stretch; }
+
+/* ---------- services, skills & tools ---------- */
+[data-theme^="iris"] .sx-hero::before { background: radial-gradient(circle, rgba(138, 69, 184, .22), transparent 65%); }
+[data-theme^="iris"] .sx-hero::after { background: radial-gradient(circle, rgba(62, 13, 88, .12), transparent 65%); }
+[data-theme^="iris"] .sx-stats span { background: #fff; border: 1px solid var(--line); }
+[data-theme^="iris"] .sx-stats b { color: var(--primary); }
+[data-theme^="iris"] .sx-trust, [data-theme^="iris"] .sx-mini { background: #fff; border: 1px solid var(--line); }
+[data-theme^="iris"] .sx-count { background: var(--tag-bg); color: var(--primary); font-weight: 600; }
+[data-theme^="iris"] .sx-go { background: var(--primary-soft); color: var(--primary); }
+[data-theme^="iris"] .sx-tile:hover .sx-go { background: var(--grad); color: #fff; }
+[data-theme^="iris"] .sx-chip { background: #fff; border: 1px solid var(--line); color: var(--ink-3); font-weight: 600; }
+[data-theme^="iris"] .sx-chip:hover { background: #fff; border-color: var(--line-strong); }
+[data-theme^="iris"] .sx-chip.on { background: var(--grad); border-color: transparent; color: #fff; }
+[data-theme^="iris"] .sx-chip i { background: var(--primary-soft); color: var(--primary); }
+[data-theme^="iris"] .sx-chip.on i { background: rgba(255, 255, 255, .22); color: #fff; }
+[data-theme^="iris"] .sx-done { background: var(--grad); }
+[data-theme^="iris"] .sx-meta span, [data-theme^="iris"] .sx-pill { background: rgba(255, 255, 255, .9); color: var(--ink-2); }
+[data-theme^="iris"] .sx-ring .kd-rc b { color: var(--primary); }
+
+/* ---------- footer ---------- */
+[data-theme^="iris"] .site-foot { background: var(--surface); border: 1px solid var(--line); backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 22px; }
+[data-theme^="iris"] .sf-mark { color: var(--primary); }
+[data-theme^="iris"] .sf-links a:hover { color: var(--primary); }
+[data-theme^="iris"] .sf-bottom { border-top-color: var(--line); }
+
+/* ---------- motion ----------
+   Page entrance, modal and toast animations are shared in base.css.
+   Here: the active menu item's gradient fades in on a layer behind the item
+   (gradients can't transition directly), so moving between pages is smooth. */
+[data-theme^="iris"] .nav-item { position: relative; isolation: isolate; }
+[data-theme^="iris"] .nav-item::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background: var(--grad); opacity: 0; transform: scale(.96);
+  transition: opacity .28s ease, transform .28s cubic-bezier(.2, .8, .2, 1);
+}
+[data-theme^="iris"] .nav-item.active,
+[data-theme^="iris"] .collapsed .nav-item.active { background: transparent; }
+[data-theme^="iris"] .nav-item.active::before { opacity: 1; transform: none; }
+@media (max-width: 1080px) { [data-theme^="iris"] .nav-item.active { background: transparent; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-theme^="iris"] .nav-item::before { transition: none; }
+}
