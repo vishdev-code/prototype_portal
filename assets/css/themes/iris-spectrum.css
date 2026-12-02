@@ -1,0 +1,83 @@
+/* =====================================================================
+   THEME — Iris Spectrum  (<html data-theme="iris-spectrum">)
+   Builds on iris.css (it matches [data-theme^="iris"]) and adds the
+   Denizns secondary palette, used for MEANING rather than decoration:
+     teal     good / done      (valid, applied, registered, free, resolved)
+     amber    waiting / due    (open items, paid, things to act on)
+     magenta  new / alert      (new jobs, badges, problems)
+     navy     reference        (events, visa sponsor, dates)
+     purple   brand / general
+     lilac    neutral accent
+   Categories (tools, services, sectors, event types) get a fixed colour via
+   the data-tone hints app.js adds; chips use their semantic classes.
+   ===================================================================== */
+
+/* ---------- palette ----------
+   1) fallbacks: Aurora's tint classes (t-peach, t-sun, t-teal, t-sky) map onto the palette;
+   2) explicit data-tone hints come after, so they always win on the same element. */
+[data-theme="iris-spectrum"] .t-peach { --ac: #B0106E; --ac-bg: #F6C7E2; --ac-grad: linear-gradient(135deg, #FF32AA, #B0106E); }
+[data-theme="iris-spectrum"] .t-sun   { --ac: #8A5B06; --ac-bg: #FDEFC9; --ac-grad: linear-gradient(135deg, #F5AD09, #B87C02); }
+[data-theme="iris-spectrum"] .t-teal  { --ac: #0F6B72; --ac-bg: #C8F9D7; --ac-grad: linear-gradient(135deg, #1B949D, #0D5F66); }
+[data-theme="iris-spectrum"] .t-sky   { --ac: #29456C; --ac-bg: #CCE2FF; --ac-grad: linear-gradient(135deg, #3C5F8C, #22395A); }
+/* course covers and other tinted surfaces follow the same palette */
+[data-theme="iris-spectrum"] .t-peach, [data-theme="iris-spectrum"] .t-sun,
+[data-theme="iris-spectrum"] .t-teal, [data-theme="iris-spectrum"] .t-sky { --tb: var(--ac-bg); --tb2: var(--ac-bg); --tf: var(--ac); }
+
+[data-theme="iris-spectrum"] [data-tone="purple"]  { --ac: #3E0D58; --ac-bg: #EDE1F4; --ac-grad: linear-gradient(135deg, #5C1C80, #3E0D58); }
+[data-theme="iris-spectrum"] [data-tone="teal"]    { --ac: #0F6B72; --ac-bg: #C8F9D7; --ac-grad: linear-gradient(135deg, #1B949D, #0D5F66); }
+[data-theme="iris-spectrum"] [data-tone="amber"]   { --ac: #8A5B06; --ac-bg: #FDEFC9; --ac-grad: linear-gradient(135deg, #F5AD09, #B87C02); }
+[data-theme="iris-spectrum"] [data-tone="navy"]    { --ac: #29456C; --ac-bg: #CCE2FF; --ac-grad: linear-gradient(135deg, #3C5F8C, #22395A); }
+[data-theme="iris-spectrum"] [data-tone="magenta"] { --ac: #B0106E; --ac-bg: #F6C7E2; --ac-grad: linear-gradient(135deg, #FF32AA, #B0106E); }
+[data-theme="iris-spectrum"] [data-tone="lilac"]   { --ac: #5B3A70; --ac-bg: #E9DEEF; --ac-grad: linear-gradient(135deg, #C2A9CE, #80619A); }
+
+/* ---------- icon tiles: each category in its own gradient ---------- */
+[data-theme="iris-spectrum"] .sx-ic, [data-theme="iris-spectrum"] .hub-tile .ico, [data-theme="iris-spectrum"] .tool-tile .ico,
+[data-theme="iris-spectrum"] .checker-ico, [data-theme="iris-spectrum"] .row-ic {
+  background: var(--ac-grad, var(--grad)); color: #fff; border-radius: 11px; box-shadow: 0 4px 12px -6px rgba(42, 17, 56, .45);
+}
+[data-theme="iris-spectrum"] .kd-quick svg { background: var(--ac-grad, var(--grad)); color: #fff; box-shadow: 0 4px 12px -6px rgba(42, 17, 56, .45); }
+[data-theme="iris-spectrum"] .sx-cover-ic { color: var(--ac, var(--primary)); }
+[data-theme="iris-spectrum"] .sx-cover { background: linear-gradient(135deg, var(--ac-bg, var(--lilac-100)) 0%, #fff 140%); }
+
+/* ---------- numbers ---------- */
+[data-theme="iris-spectrum"] .c-ink { color: #3E0D58; }
+[data-theme="iris-spectrum"] .c-blue { color: #29456C; }
+[data-theme="iris-spectrum"] .c-amber { color: #8A5B06; }
+[data-theme="iris-spectrum"] .c-green { color: #0F6B72; }
+[data-theme="iris-spectrum"] .c-red { color: #B0106E; }
+[data-theme="iris-spectrum"] .stat-card[data-tone] .num { color: var(--ac); }
+
+/* ---------- logos ---------- */
+[data-theme="iris-spectrum"] .org-logo[data-tone] { background: var(--ac-bg); color: var(--ac); }
+
+/* ---------- chips: colour by meaning ---------- */
+[data-theme="iris-spectrum"] .chip.ok    { background: #C8F9D7; color: #0F6B72; }
+[data-theme="iris-spectrum"] .chip.warn  { background: #FDEFC9; color: #8A5B06; }
+[data-theme="iris-spectrum"] .chip.bad   { background: #F6C7E2; color: #B0106E; }
+[data-theme="iris-spectrum"] .chip.brand { background: #EDE1F4; color: #3E0D58; }
+[data-theme="iris-spectrum"] .chip.accent { background: #F6C7E2; color: #B0106E; }
+[data-theme="iris-spectrum"] .chip.event { background: #CCE2FF; color: #29456C; }
+[data-theme="iris-spectrum"] .chip[data-tone] { background: var(--ac-bg); color: var(--ac); font-weight: 600; }
+[data-theme="iris-spectrum"] .chip.chip-solid[data-tone] { background: var(--ac-grad); color: #fff; }
+[data-theme="iris-spectrum"] .kd-visa .chip.ok { background: #C8F9D7; color: #0F6B72; }
+[data-theme="iris-spectrum"] .free-pill { background: #C8F9D7; color: #0F6B72; }
+[data-theme="iris-spectrum"] .kd-vs { background: #CCE2FF; color: #29456C; }
+[data-theme="iris-spectrum"] .kd-ev em { background: #C8F9D7; color: #0F6B72; }
+
+/* ---------- alerts ---------- */
+[data-theme="iris-spectrum"] .bell .badge { background: linear-gradient(135deg, #FF32AA, #C01A7E); }
+[data-theme="iris-spectrum"] .np-item.new::after { background: #FF32AA; }
+
+/* ---------- events: roomier cards with a divided footer, as in the prototype ---------- */
+[data-theme="iris-spectrum"] .event-card { padding: 22px 22px 20px; gap: 15px; min-height: 290px; }
+[data-theme="iris-spectrum"] .ev-top { gap: 14px; }
+[data-theme="iris-spectrum"] .ev-top h3 { font-size: .97rem; line-height: 1.42; }
+[data-theme="iris-spectrum"] .ev-host { margin-top: 6px; font-size: .87rem; }
+[data-theme="iris-spectrum"] .ev-desc { line-height: 1.7; color: var(--ink-3); }
+[data-theme="iris-spectrum"] .ev-foot { gap: 9px; padding-top: 14px; border-top: 1px solid var(--line); }
+[data-theme="iris-spectrum"] .ev-type i { background: var(--ac) !important; }
+[data-theme="iris-spectrum"] .ev-price.ok { background: #C8F9D7; color: #0F6B72; }
+[data-theme="iris-spectrum"] .btn.ev-done, [data-theme="iris-spectrum"] .btn.ev-done:hover {
+  background: linear-gradient(135deg, #1B949D, #0D5F66); color: #fff; filter: none;
+}
+@media (max-width: 860px) { [data-theme="iris-spectrum"] .event-card { min-height: 0; } }

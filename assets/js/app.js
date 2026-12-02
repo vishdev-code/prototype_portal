@@ -260,7 +260,16 @@ const ii = (name, size = 15) => icon(name, size, 'ii');
 const TINTS = ['peach', 'sun', 'teal', 'sky'];
 const SERVICE_ICONS = { Immigration: 'idcard', Recruitment: 'users', Mortgage: 'home', Insurance: 'shield', Banking: 'bank', 'Tax & Accounting': 'receipt', Accommodation: 'key', Qualifications: 'award', All: 'grid' };
 const COURSE_LOOK = { Healthcare: ['teal', 'heart'], Settlement: ['sky', 'key'], Careers: ['peach', 'briefcase'], Digital: ['sun', 'monitor'] };
-const tintIcon = (name, tint, size = 22) => `<span class="sx-ic t-${tint}">${icon(name, size)}</span>`;
+// Semantic accent hints for themes with a secondary palette (Iris Spectrum):
+// elements get data-tone="purple|teal|amber|navy|magenta|lilac"; other themes ignore it.
+const TONE = {
+  tool: { calendar: 'purple', taxman: 'amber', visa: 'teal', ilr: 'navy', quiz: 'magenta' },
+  service: { Immigration: 'purple', Recruitment: 'teal', Mortgage: 'navy', Insurance: 'lilac', Banking: 'amber', 'Tax & Accounting': 'magenta', Accommodation: 'teal', Qualifications: 'purple', All: 'purple', Skills: 'teal' },
+  sector: { Healthcare: 'teal', Technology: 'purple', Logistics: 'navy', Finance: 'lilac', Hospitality: 'amber', Engineering: 'navy', 'Customer Service': 'magenta' },
+  event: { 'Career fair': 'teal', Workshop: 'purple', Networking: 'magenta', Webinar: 'navy' },
+};
+const tone = t => t ? ` data-tone="${t}"` : '';
+const tintIcon = (name, tint, size = 22, t) => `<span class="sx-ic t-${tint}"${tone(t)}>${icon(name, size)}</span>`;
 const icon = (name, size = 22, cls = '') =>
   `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
@@ -374,10 +383,10 @@ function viewHome() {
     </section>
 
     <div class="kd-stats">
-      <a class="stat-card" href="#/jobs" data-action="jobs-tab" data-tab="saved"><div class="num c-ink">${state.saved.length}</div><div class="lbl">Saved jobs</div></a>
-      <a class="stat-card" href="#/jobs" data-action="jobs-tab" data-tab="applied"><div class="num c-blue">${state.applied.length}</div><div class="lbl">Applications in progress</div></a>
-      <a class="stat-card" href="#/tools/calendar"><div class="num c-amber">${soon}</div><div class="lbl">Dates in the next 30 days</div></a>
-      <a class="stat-card" href="#/support"><div class="num c-green">${openTickets}</div><div class="lbl">Open support tickets</div></a>
+      <a class="stat-card"${tone('purple')} href="#/jobs" data-action="jobs-tab" data-tab="saved"><div class="num c-ink">${state.saved.length}</div><div class="lbl">Saved jobs</div></a>
+      <a class="stat-card"${tone('teal')} href="#/jobs" data-action="jobs-tab" data-tab="applied"><div class="num c-blue">${state.applied.length}</div><div class="lbl">Applications in progress</div></a>
+      <a class="stat-card"${tone('navy')} href="#/tools/calendar"><div class="num c-amber">${soon}</div><div class="lbl">Dates in the next 30 days</div></a>
+      <a class="stat-card"${tone('amber')} href="#/support"><div class="num c-green">${openTickets}</div><div class="lbl">Open support tickets</div></a>
     </div>
 
     <div class="kd-grid">
@@ -420,10 +429,10 @@ function viewHome() {
       <section class="glass kd-card kd-wide">
         <div class="kd-ch"><h2>Quick access</h2><a href="#/tools">All tools ${icon('arrowRight', 14)}</a></div>
         <div class="kd-quick">
-          <button data-action="go-tool" data-tool="taxman">${icon('calculator', 20)}<b>Listen to Taxman</b><small>Take-home pay calculator</small></button>
-          <button data-action="go-tool" data-tool="visa">${icon('idcard', 20)}<b>UK Visa Checker</b><small>See routes you may qualify for</small></button>
-          <button data-action="go-service" data-cat="Mortgage">${icon('home', 20)}<b>Mortgages</b><small>Brokers for visa holders</small></button>
-          <button data-action="go-tool" data-tool="ilr">${icon('key', 20)}<b>Settlement</b><small>Track your ILR timeline</small></button>
+          <button data-action="go-tool" data-tool="taxman"${tone('amber')}>${icon('calculator', 20)}<b>Listen to Taxman</b><small>Take-home pay calculator</small></button>
+          <button data-action="go-tool" data-tool="visa"${tone('teal')}>${icon('idcard', 20)}<b>UK Visa Checker</b><small>See routes you may qualify for</small></button>
+          <button data-action="go-service" data-cat="Mortgage"${tone('navy')}>${icon('home', 20)}<b>Mortgages</b><small>Brokers for visa holders</small></button>
+          <button data-action="go-tool" data-tool="ilr"${tone('purple')}>${icon('key', 20)}<b>Settlement</b><small>Track your ILR timeline</small></button>
         </div>
       </section>
     </div>
@@ -581,15 +590,15 @@ function jobCard(j) {
   const applied = state.applied.some(a => a.jobId === j.id);
   return `
   <div class="job-card ${ui.selectedJob === j.id ? 'selected' : ''}" data-action="select-job" data-id="${j.id}">
-    <div class="org-logo">${initials(j.company)}</div>
+    <div class="org-logo"${tone(TONE.sector[j.sector])}>${initials(j.company)}</div>
     <div style="flex:1;min-width:0">
       <h3>${esc(j.title)}</h3>
       <div>${esc(j.company)}</div>
       <div class="job-meta"><span>${ii('pin')} ${esc(j.location)}</span><span>${ii('pound')} ${esc(j.salary)}</span><span>${ii('clock')} ${esc(j.type)}</span></div>
       <div class="chips">
         ${state.sponsorChecks.includes(j.id) ? sponsorChip(j) : ''}
-        ${applied ? '<span class="chip brand">Applied</span>' : ''}
-        <span class="chip">${j.posted === 0 ? 'New today' : `${j.posted}d ago`}</span>
+        ${applied ? `<span class="chip brand"${tone('teal')}>Applied</span>` : ''}
+        <span class="chip"${j.posted === 0 ? tone('magenta') : ''}>${j.posted === 0 ? 'New today' : `${j.posted}d ago`}</span>
       </div>
     </div>
     <button class="save-btn ${saved ? 'on' : ''}" data-action="toggle-save" data-id="${j.id}" title="${saved ? 'Unsave' : 'Save'}" aria-label="${saved ? 'Remove from saved jobs' : 'Save job'}" aria-pressed="${saved}">${icon('star', 20, saved ? 'fill' : '')}</button>
@@ -604,14 +613,14 @@ function jobDetail(j) {
   return `
   <div class="card job-detail">
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
-      <div class="org-logo">${initials(j.company)}</div>
+      <div class="org-logo"${tone(TONE.sector[j.sector])}>${initials(j.company)}</div>
       <div><b>${esc(j.company)}</b><div class="small muted">${esc(j.sector)}</div></div>
     </div>
     <h2>${esc(j.title)}</h2>
     <div class="job-meta"><span>${ii('pin')} ${esc(j.location)}</span><span>${ii('pound')} ${esc(j.salary)}</span><span>${ii('clock')} ${esc(j.type)}</span></div>
     <div class="chips" style="margin-bottom:14px">${j.tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>
     <div class="chips" style="gap:8px">
-      ${app ? `<span class="chip brand" style="padding:8px 14px">${ii('check')} Applied ${fmt(app.date)}</span>` : `<button class="btn accent" data-action="apply" data-id="${j.id}">Apply now</button>`}
+      ${app ? `<span class="chip brand chip-solid"${tone('teal')} style="padding:8px 14px">${ii('check')} Applied ${fmt(app.date)}</span>` : `<button class="btn accent" data-action="apply" data-id="${j.id}">Apply now</button>`}
       <button class="btn ghost" data-action="toggle-save" data-id="${j.id}">${icon('star', 16, saved ? 'fill' : '')} ${saved ? 'Saved' : 'Save'}</button>
     </div>
     <hr class="divider">
@@ -697,7 +706,7 @@ function appliedList() {
     return `
     <div class="card">
       <div style="display:flex;gap:12px">
-        <div class="org-logo">${initials(j.company)}</div>
+        <div class="org-logo"${tone(TONE.sector[j.sector])}>${initials(j.company)}</div>
         <div style="flex:1;min-width:0"><b>${esc(j.title)}</b><div class="small">${esc(j.company)} · ${esc(j.location)}</div>
           <div class="small muted">Applied ${fmt(a.date)}</div></div>
         <span class="chip ${a.status === 'Interview' || a.status === 'Offer' ? 'ok' : a.status === 'Withdrawn' ? 'bad' : 'brand'}">${a.status}</span>
@@ -775,7 +784,7 @@ function viewTools() {
     </section>
     <div class="sx-grid sx-grid--3">
       ${TOOLS.map((x, i) => `<button class="sx-tile" data-action="select-tool" data-tool="${x.key}">
-        ${tintIcon(TOOL_NAV.find(n => n[0] === x.key)[2], TINTS[i % TINTS.length], 24)}
+        ${tintIcon(TOOL_NAV.find(n => n[0] === x.key)[2], TINTS[i % TINTS.length], 24, TONE.tool[x.key])}
         <b>${x.title}</b><small>${x.desc}</small>
         <span class="sx-foot">${toolBadge(x.key) || '<span></span>'}<span class="sx-go">${icon('arrowRight', 16)}</span></span></button>`).join('')}
     </div>`;
@@ -1093,8 +1102,8 @@ function eventCards() {
       <div class="ev-when"><span>${ii('clock', 14)} ${fmt(e.date, { weekday: 'short' })} ${esc(e.time)}</span><span>${e.format === 'Online' ? ii('monitor', 14) + ' Online' : ii('pin', 14) + ' ' + esc(e.city)}</span></div>
       <p class="ev-desc">${esc(e.desc)}</p>
       <div class="ev-foot">
-        <span class="chip ev-type"><i style="background:${TYPE_COLOURS[e.type] || 'currentColor'}"></i>${esc(e.type)}</span>
-        <span class="chip ev-price ${e.price === 'Free' ? 'ok' : ''}">${esc(e.price)}</span>
+        <span class="chip ev-type"${tone(TONE.event[e.type])}><i style="background:${TYPE_COLOURS[e.type] || 'currentColor'}"></i>${esc(e.type)}</span>
+        <span class="chip ev-price ${e.price === 'Free' ? 'ok' : ''}"${e.price === 'Free' ? '' : tone('amber')}>${esc(e.price)}</span>
         <button class="btn sm ${reg ? 'ev-done' : ''}" data-action="register-event" data-id="${e.id}" ${reg ? 'aria-label="Registered — select to manage your place"' : ''}>${reg ? `${ii('check')} Registered` : 'Register'}</button>
       </div>
     </article>`;
@@ -1164,7 +1173,7 @@ function viewServices() {
     </div>
     <div class="sx-grid">
       ${SERVICE_CATEGORIES.map((c, i) => `<button class="sx-tile" data-action="service-cat" data-cat="${c.key}">
-        ${tintIcon(SERVICE_ICONS[c.key] || 'box', TINTS[i % TINTS.length])}
+        ${tintIcon(SERVICE_ICONS[c.key] || 'box', TINTS[i % TINTS.length], 22, TONE.service[c.key])}
         <b>${c.key}</b><small>${c.blurb}</small>
         <span class="sx-foot"><span class="sx-count">${count(c.key)} provider${count(c.key) === 1 ? '' : 's'}</span><span class="sx-go">${icon('arrowRight', 16)}</span></span></button>`).join('')}
     </div>
@@ -1221,12 +1230,12 @@ function viewServices() {
     (!q || [p.name, p.cat, p.desc].join(' ').toLowerCase().includes(q)));
   return `
   <button class="back" data-action="services-home">← All services &amp; skills</button>
-  <div class="page-head"><div class="sx-head">${tintIcon(SERVICE_ICONS[cat] || 'box', TINTS[Math.max(0, SERVICE_CATEGORIES.findIndex(c => c.key === cat)) % TINTS.length])}<div><h1>${esc(info.key)}</h1><p>${info.blurb}</p></div></div>
+  <div class="page-head"><div class="sx-head">${tintIcon(SERVICE_ICONS[cat] || 'box', TINTS[Math.max(0, SERVICE_CATEGORIES.findIndex(c => c.key === cat)) % TINTS.length], 22, TONE.service[cat])}<div><h1>${esc(info.key)}</h1><p>${info.blurb}</p></div></div>
     <input type="search" placeholder="Search providers" value="${esc(ui.serviceQ)}" data-sfilter style="max-width:260px"></div>
   <div class="grid g-main-side">
     <div class="grid g-2" style="align-content:start">
       ${list.map(p => `<div class="card provider">
-        <div style="display:flex;gap:12px;margin-bottom:8px"><div class="org-logo">${initials(p.name)}</div>
+        <div style="display:flex;gap:12px;margin-bottom:8px"><div class="org-logo"${tone(TONE.service[p.cat])}>${initials(p.name)}</div>
           <div><b>${esc(p.name)}</b><div class="small"><span class="stars">★ ${p.rating}</span> <span class="muted">(${p.reviews} reviews)</span></div></div></div>
         <div class="chips" style="margin-bottom:8px"><span class="chip brand">${p.cat}</span><span class="chip ok">${ii('shield', 13)} ${esc(p.regulated)}</span></div>
         <p class="small" style="margin-bottom:6px">${esc(p.desc)}</p>

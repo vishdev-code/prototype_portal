@@ -1,7 +1,7 @@
 # Denizns candidate portal
 
 A static, no-build web app: plain HTML, CSS and JavaScript with hash routing and
-state saved in the browser (`localStorage`). One codebase serves three designs
+state saved in the browser (`localStorage`). One codebase serves four designs
 (themes); the app, its pages, data and features are identical in all of them.
 
 ## Run it locally
@@ -17,10 +17,11 @@ Any static file server works (nginx, Netlify, S3, GitHub Pages…). There is no 
 
 | URL | What it is |
 | --- | --- |
-| `index.html` | Design studio — the three designs side by side with live previews |
+| `index.html` | Design studio — the four designs side by side with live previews |
 | `portal.html` | The portal, **Aurora glass** design (default) |
 | `portal.html?theme=iris-lilac` | The portal, **Iris Lilac** design |
 | `portal.html?theme=iris-gradient` | The portal, **Iris Gradient** design |
+| `portal.html?theme=iris-spectrum` | The portal, **Iris Spectrum** design (Iris + colour-coded palette) |
 
 Routes come after the theme, e.g. `portal.html?theme=iris-lilac#/jobs`.
 The **Design** section of the account menu (click your name or avatar) switches design and
@@ -36,7 +37,8 @@ assets/
   css/
     base.css                  layout and components (all themes)
     themes/aurora.css         Aurora glass — default look + Home page layout
-    themes/iris.css           Iris — both variants, scoped to [data-theme^="iris"]
+    themes/iris.css           Iris — base for all Iris variants, scoped to [data-theme^="iris"]
+    themes/iris-spectrum.css  Iris Spectrum — secondary palette used for meaning (data-tone)
     motion.css                shared motion: hover, press, icons, scrolling, entrances, page fades
     studio.css                design studio page
   js/
@@ -49,6 +51,7 @@ assets/
 ```
 
 Load order in `portal.html`: `base.css` → `themes/aurora.css` → `themes/iris.css` →
+`themes/iris-spectrum.css` →
 `motion.css` → `theme.js` (in `<head>`), then `data.js` → `app.js` → `motion.js` at the
 end of `<body>`.
 
@@ -82,6 +85,13 @@ to top. It uses each theme's own surface and text colours (`--sf-bg`, `--sf-edge
     once per visit, not on every re-render), plus modal, toast and FAQ animations.
   Hover effects only apply on devices with a mouse, and everything is switched off when the
   visitor's device asks for reduced motion.
+
+- **Iris Spectrum** adds meaning through colour. `app.js` puts `data-tone="purple|teal|amber|navy|magenta|lilac"`
+  on category items (the `TONE` map: tools, services, job sectors, event types, Home stats and
+  quick links); only `iris-spectrum.css` paints them, other themes ignore the attribute. Chips
+  keep their semantic classes, which Spectrum maps to the palette: `ok` → teal (done/valid),
+  `warn` → amber (due/waiting), `bad`/`accent` → magenta (alert/new), `brand` → purple,
+  `event` → navy.
 
 ### Adding a theme
 

@@ -9,13 +9,15 @@
      portal.html                       → aurora (default)
      portal.html?theme=iris-lilac      → Iris, soft lilac tiles
      portal.html?theme=iris-gradient   → Iris, gradient tiles
+     portal.html?theme=iris-spectrum   → Iris + secondary palette used for meaning
    ===================================================================== */
 (function () {
   'use strict';
   var THEMES = {
     'aurora':        { label: 'Aurora glass',  color: '#1d2a33', swatch: 'linear-gradient(135deg,#ffc3a6,#ffe29a 50%,#9fe3da)' },
     'iris-lilac':    { label: 'Iris Lilac',    color: '#3E0D58', swatch: 'linear-gradient(135deg,#EDE1F4,#C9AEE0)' },
-    'iris-gradient': { label: 'Iris Gradient', color: '#3E0D58', swatch: 'linear-gradient(135deg,#3E0D58,#8A45B8)' }
+    'iris-gradient': { label: 'Iris Gradient', color: '#3E0D58', swatch: 'linear-gradient(135deg,#3E0D58,#8A45B8)' },
+    'iris-spectrum': { label: 'Iris Spectrum', color: '#3E0D58', swatch: 'conic-gradient(#3E0D58 0 25%,#1B949D 0 50%,#F5AD09 0 75%,#FF32AA 0)' }
   };
   var DEFAULT = 'aurora';
 
